@@ -83,6 +83,21 @@ footer{max-width:980px;margin:auto;padding:0 20px 30px;color:var(--muted);font-s
 .imcmark::after{content:"";display:block;width:2px;height:28px;background:var(--ink);margin:0 auto}
 .imclegend{position:relative;height:16px;font-size:.72rem;color:var(--muted)}
 .imclegend span{position:absolute;transform:translateX(-50%)}
+.perso{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.perso label{margin:0;text-align:center;font-size:.75rem}
+.perso input{padding:6px 2px;text-align:center}
+.defi{border-top:1px solid var(--line);padding:12px 0}
+.defi:first-child{border-top:0}
+.defi-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.defi-h>span:last-child{white-space:nowrap}
+.days7{display:flex;gap:5px;margin-top:6px}
+.days7 button{flex:1;max-width:44px;padding:7px 0;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer;font:inherit;font-size:.8rem}
+.days7 button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.days7 button:disabled{opacity:.35;cursor:default}
+.badgegrid{display:flex;flex-wrap:wrap;gap:8px}
+.badge{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:99px;background:var(--accent-2);font-size:.85rem}
+.tip{display:flex;gap:12px;align-items:flex-start}
+.tip .ico{font-size:1.6rem;line-height:1}
 .notif-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .notif-row button{flex:1;min-width:140px}
 /* ---- Téléphone ---- */
@@ -119,6 +134,7 @@ input,select{font-size:16px} /* évite le zoom automatique sur iPhone */
   <button data-tab="plan" aria-selected="false">Mon plan</button>
   <button data-tab="repas" aria-selected="false">Repas & eau</button>
   <button data-tab="poids" aria-selected="false">Poids</button>
+  <button data-tab="defis" aria-selected="false">Défis</button>
   <button data-tab="profil" aria-selected="false">Profil & besoins</button>
   <button data-tab="guide" aria-selected="false">Guide</button>
 </nav>
@@ -126,6 +142,8 @@ input,select{font-size:16px} /* évite le zoom automatique sur iPhone */
 <main>
 <!-- ============ JEÛNE ============ -->
 <section class="tab on" id="tab-jeune">
+  <div class="card tip" style="margin-bottom:14px"><span class="ico" id="tipIco">💡</span>
+    <div><b id="tipTitle">Conseil du jour</b><div id="tipTxt" style="font-size:.93rem"></div></div></div>
   <div class="grid">
     <div class="card">
       <h2>Jeûne en cours</h2>
@@ -150,6 +168,10 @@ input,select{font-size:16px} /* évite le zoom automatique sur iPhone */
           <label for="fastStart">Début</label>
           <input type="datetime-local" id="fastStart">
         </div>
+      </div>
+      <div id="persoBox" hidden>
+        <label>Durée de jeûne selon le jour de début (heures)</label>
+        <div class="perso" id="persoDays"></div>
       </div>
       <div class="row" style="margin-top:12px">
         <button class="btn" id="fastBtn">Commencer le jeûne</button>
@@ -250,6 +272,10 @@ input,select{font-size:16px} /* évite le zoom automatique sur iPhone */
   <div class="row" style="max-width:320px;margin-bottom:12px">
     <div><label for="day">Journée</label><input type="date" id="day"></div>
   </div>
+  <div class="card" style="margin-bottom:14px">
+    <div class="checks" style="margin:0"><label><input type="checkbox" id="is52"> <span><b>Jour 5:2</b> — jour à apport réduit (≈ 500 kcal pour une femme, 600 kcal pour un homme)</span></label></div>
+    <p class="muted" id="info52" style="margin:6px 0 0;font-size:.88rem"></p>
+  </div>
   <div class="grid">
     <div class="card">
       <h2>Ajouter un aliment</h2>
@@ -277,6 +303,14 @@ input,select{font-size:16px} /* évite le zoom automatique sur iPhone */
       <h3>Hydratation</h3>
       <div class="glasses" id="glasses"></div>
       <p class="muted" id="waterTxt" style="margin:0"></p>
+      <div class="checks" style="margin-top:10px"><label><input type="checkbox" id="wrOn"> Me rappeler de boire</label></div>
+      <div class="row" id="wrBox">
+        <div><label for="wrEvery">Toutes les</label>
+          <select id="wrEvery"><option value="60">1 h</option><option value="90">1 h 30</option><option value="120" selected>2 h</option><option value="180">3 h</option></select></div>
+        <div><label for="wrFrom">De</label><input type="time" id="wrFrom" value="08:00"></div>
+        <div><label for="wrTo">À</label><input type="time" id="wrTo" value="20:00"></div>
+      </div>
+      <p class="muted" style="font-size:.8rem;margin-bottom:0">Le décompte repart à chaque verre coché. Pas de rappel une fois l'objectif du jour atteint. Comme pour le jeûne, les rappels partent tant que l'appli tourne.</p>
     </div>
   </div>
   <div class="card" style="margin-top:14px">
@@ -326,9 +360,48 @@ input,select{font-size:16px} /* évite le zoom automatique sur iPhone */
   </div>
 
   <div class="card" style="margin-top:14px">
+    <h2>Mensurations</h2>
+    <div class="grid">
+      <div>
+        <div class="row">
+          <div><label for="mDate">Date</label><input type="date" id="mDate"></div>
+          <div><label for="m_taille">Taille (cm)</label><input type="number" id="m_taille" step="0.5" min="10"></div>
+        </div>
+        <div class="row">
+          <div><label for="m_hanches">Hanches (cm)</label><input type="number" id="m_hanches" step="0.5" min="10"></div>
+          <div><label for="m_bras">Bras (cm)</label><input type="number" id="m_bras" step="0.5" min="10"></div>
+          <div><label for="m_cuisse">Cuisse (cm)</label><input type="number" id="m_cuisse" step="0.5" min="10"></div>
+        </div>
+        <button class="btn" id="addMens" style="margin-top:12px">Enregistrer les mesures</button>
+        <p class="muted" style="font-size:.8rem">Remplissez seulement les mesures prises. Hanches : à l'endroit le plus large des fesses. Bras et cuisse : toujours du même côté, au plus large.</p>
+      </div>
+      <div><div class="kpi" id="mensKpi"></div></div>
+    </div>
+    <div class="row" style="max-width:260px;margin-top:10px">
+      <div><label for="mSel">Courbe</label>
+        <select id="mSel"><option value="taille">Tour de taille</option><option value="hanches">Tour de hanches</option><option value="bras">Tour de bras</option><option value="cuisse">Tour de cuisse</option></select></div>
+    </div>
+    <div id="mensChart"></div>
+    <div class="tw"><table style="margin-top:10px"><thead><tr><th>Date</th><th class="n">Taille</th><th class="n">Hanches</th><th class="n">Bras</th><th class="n">Cuisse</th><th></th></tr></thead><tbody id="mensList"></tbody></table></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
     <h2>Évolution</h2>
     <div id="wChart"></div>
     <div class="tw"><table style="margin-top:10px"><thead><tr><th>Date</th><th class="n">Poids</th><th class="n">Écart</th><th></th></tr></thead><tbody id="wList"></tbody></table></div>
+  </div>
+</section>
+
+<!-- ============ DÉFIS ============ -->
+<section class="tab" id="tab-defis">
+  <div class="card">
+    <h2>Défis de la semaine</h2>
+    <p class="muted" style="margin-top:0" id="defisWeek"></p>
+    <div id="defisList"></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h2>Badges</h2>
+    <div id="badges"></div>
   </div>
 </section>
 
@@ -485,23 +558,45 @@ const hm  = ms => { const m=Math.round(ms/60000); return `${Math.floor(m/60)} h 
 const fmtDT = t => new Date(t).toLocaleString("fr-FR",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
 const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
 const r1 = n => Math.round(n*10)/10;
+// Semaines du lundi au dimanche
+const mondayKey = d => { const x = new Date(typeof d === "string" ? d+"T12:00" : d); x.setHours(12,0,0,0); x.setDate(x.getDate() - (x.getDay()+6)%7); return dayKey(x); };
+const weekDays = mk => Array.from({length:7}, (_,i) => { const x = new Date(mk+"T12:00"); x.setDate(x.getDate()+i); return dayKey(x); });
+const waterGoal = () => { const T = targets(); return T ? Math.ceil(T.eau*1000/250) : 8; };
+const limit52 = () => (S.profile && S.profile.sexe === "h") ? 600 : 500;
 
 /* ---------- Onglets ---------- */
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x===b));
   document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("on", s.id === "tab-"+b.dataset.tab));
+  if (b.dataset.tab === "defis") renderDefis();
 });
 
 /* ---------- Jeûne ---------- */
 function fillProtocols(){
   $("protocol").innerHTML = (S.plan ? `<option value="plan">Mon plan — ${S.plan.h} h</option>` : "") +
-    PROTOCOLS.map(p => `<option value="${p.id}">${p.label}</option>`).join("");
+    PROTOCOLS.map(p => `<option value="${p.id}">${p.label}</option>`).join("") +
+    `<option value="perso">Personnalisé (selon le jour)</option>`;
   if (S.protocol === "plan" && !S.plan) S.protocol = "16:8";
   $("protocol").value = S.protocol;
+  $("persoBox").hidden = S.protocol !== "perso";
 }
+// Durées personnalisées : index 0 = lundi … 6 = dimanche
+S.perso ||= [16,16,16,16,16,13,13];
+const JOURS = ["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"];
+const dayIdx = t => (new Date(t).getDay() + 6) % 7;
+$("persoDays").innerHTML = JOURS.map((j,i) => `<div><label for="pd${i}">${j}</label><input type="number" id="pd${i}" min="10" max="48" step="1" value="${S.perso[i]}"></div>`).join("");
+JOURS.forEach((_,i) => $("pd"+i).onchange = e => {
+  const v = Math.min(48, Math.max(10, Math.round(num(e.target.value)) || 16)); e.target.value = v; S.perso[i] = v;
+  if (S.fast && S.protocol === "perso" && dayIdx(S.fast.start) === i) { S.fast.target = v; S.fast.notified = S.fast.pre = false; }
+  save(); renderFast();
+});
 fillProtocols();
-$("protocol").onchange = e => { S.protocol = e.target.value; if (S.fast) { S.fast.target = protoH(); S.fast.notified = S.fast.pre = false; } save(); renderFast(); };
-const protoH = () => S.protocol === "plan" && S.plan ? S.plan.h : (PROTOCOLS.find(p => p.id === S.protocol) || PROTOCOLS[2]).h;
+$("protocol").onchange = e => { S.protocol = e.target.value; $("persoBox").hidden = S.protocol !== "perso"; if (S.fast) { S.fast.target = protoH(); S.fast.notified = S.fast.pre = false; } save(); renderFast(); };
+const protoH = () => {
+  if (S.protocol === "plan" && S.plan) return S.plan.h;
+  if (S.protocol === "perso") { const v = $("fastStart").value; return S.perso[dayIdx(S.fast ? S.fast.start : (v ? new Date(v) : Date.now()))]; }
+  return (PROTOCOLS.find(p => p.id === S.protocol) || PROTOCOLS[2]).h;
+};
 
 $("fastStart").onchange = e => {
   if (!S.fast || !e.target.value) return;
@@ -630,15 +725,28 @@ function renderDay(){
     S.meals[k] = list.filter(m => m.id !== +b.dataset.id); save(); renderDay();
   });
   const sum = list.reduce((a,m) => ({kcal:a.kcal+m.kcal, p:a.p+m.p, g:a.g+m.g, l:a.l+m.l}), {kcal:0,p:0,g:0,l:0});
-  $("dayTotals").innerHTML = (T ? "" : `<p class="muted" style="margin-top:0">Renseignez votre profil pour voir vos objectifs.</p>`) +
-    bar("Énergie", sum.kcal, T && T.kcal, "kcal") + bar("Protéines", sum.p, T && T.prot, "g") +
-    bar("Glucides", sum.g, T && T.glu, "g") + bar("Lipides", sum.l, T && T.lip, "g");
+  // jour 5:2
+  S.days52 ||= {};
+  const is52 = !!S.days52[k];
+  $("is52").checked = is52;
+  const wk52 = weekDays(mondayKey(k)).filter(d => S.days52[d]);
+  const consec = wk52.some(d => { const x = new Date(d+"T12:00"); x.setDate(x.getDate()+1); return S.days52[dayKey(x)]; });
+  $("info52").innerHTML = `Cette semaine : ${wk52.length} jour${wk52.length>1?"s":""} 5:2 sur 2 prévus.` +
+    (wk52.length > 2 ? " ⚠️ Plus de 2 jours par semaine n'est pas le principe du 5:2." : "") +
+    (consec ? " ⚠️ Deux jours d'affilée : il est conseillé de les espacer." : "") +
+    (is52 ? ` Privilégiez légumes, soupe, protéines maigres (œufs, poisson, fromage blanc) et buvez beaucoup.` : "");
+  $("dayTotals").innerHTML = (T || is52 ? "" : `<p class="muted" style="margin-top:0">Renseignez votre profil pour voir vos objectifs.</p>`) +
+    (is52 ? bar(`Énergie (limite jour 5:2)`, sum.kcal, limit52(), "kcal") + bar("Protéines", sum.p, null, "g")
+          : bar("Énergie", sum.kcal, T && T.kcal, "kcal") + bar("Protéines", sum.p, T && T.prot, "g") +
+            bar("Glucides", sum.g, T && T.glu, "g") + bar("Lipides", sum.l, T && T.lip, "g"));
   // eau : verres de 250 ml
-  const goal = T ? Math.ceil(T.eau*1000/250) : 8, n = S.water[k] || 0;
+  const goal = waterGoal(), n = S.water[k] || 0;
   $("glasses").innerHTML = Array.from({length:Math.max(goal, n+1)}, (_,i) =>
     `<button class="glass ${i<n ? "full" : ""}" data-i="${i}" title="${(i+1)*250} ml" aria-label="Verre ${i+1}"></button>`).join("");
   $("glasses").querySelectorAll("button").forEach(b => b.onclick = () => {
-    const i = +b.dataset.i; S.water[k] = (i < n) ? i : i+1; save(); renderDay();
+    const i = +b.dataset.i; S.water[k] = (i < n) ? i : i+1;
+    if (S.water[k] > n && k === dayKey(Date.now())) S.waterLastAdd = Date.now();
+    save(); renderDay(); renderDefis();
   });
   $("waterTxt").textContent = `${(n*0.25).toFixed(2).replace(".",",")} L sur ≈ ${(goal*0.25).toFixed(2).replace(".",",")} L (boissons ; l'alimentation apporte le reste).`;
 }
@@ -670,19 +778,60 @@ function renderWeights(){
     <div><b>${wk.length > 1 ? ((wk.at(-1).kg-wk[0].kg)>0?"+":"")+(wk.at(-1).kg-wk[0].kg).toFixed(1)+" kg" : "—"}</b><span class="muted">sur 30 jours</span></div>
     <div><b>${T ? T.imc.toFixed(1) : "—"}</b><span class="muted">IMC ${T ? imcLabel(T.imc) : ""}</span></div>`;
   // graphique
-  if (W.length < 2) { $("wChart").innerHTML = `<p class="muted">Le graphique apparaît à partir de deux pesées.</p>`; return; }
+  $("wChart").innerHTML = W.length < 2 ? `<p class="muted">Le graphique apparaît à partir de deux pesées.</p>`
+    : lineChart(W.map(p => ({d:p.date, v:p.kg})), "kg", "Courbe de poids");
+}
+// Courbe générique : points [{d:"AAAA-MM-JJ", v:nombre}]
+function lineChart(P, unit, aria){
   const w = 900, h = 240, m = {l:40,r:12,t:12,b:26};
-  const xs = W.map(p => new Date(p.date).getTime()), ys = W.map(p => p.kg);
+  const xs = P.map(p => new Date(p.d).getTime()), ys = P.map(p => p.v);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.floor(Math.min(...ys)-1), y1 = Math.ceil(Math.max(...ys)+1);
   const X = t => m.l + (t-x0)/(x1-x0||1)*(w-m.l-m.r), Y = v => m.t + (y1-v)/(y1-y0)*(h-m.t-m.b);
-  const pts = W.map(p => `${X(new Date(p.date).getTime()).toFixed(1)},${Y(p.kg).toFixed(1)}`).join(" ");
+  const pts = P.map(p => `${X(new Date(p.d).getTime()).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" ");
   let grid = "";
   for (let v=y0; v<=y1; v+=Math.max(1,Math.round((y1-y0)/5))) grid += `<line x1="${m.l}" x2="${w-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
   const lbl = t => new Date(t).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"});
-  $("wChart").innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Courbe de poids">${grid}
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${aria}">${grid}
     <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
-    ${W.map(p => `<circle cx="${X(new Date(p.date).getTime())}" cy="${Y(p.kg)}" r="3.5" fill="var(--accent)"><title>${lbl(new Date(p.date))} : ${p.kg} kg</title></circle>`).join("")}
+    ${P.map(p => `<circle cx="${X(new Date(p.d).getTime())}" cy="${Y(p.v)}" r="3.5" fill="var(--accent)"><title>${lbl(p.d)} : ${p.v} ${unit}</title></circle>`).join("")}
     <text x="${m.l}" y="${h-6}">${lbl(x0)}</text><text x="${w-m.r}" y="${h-6}" text-anchor="end">${lbl(x1)}</text></svg>`;
+}
+
+/* ---------- Mensurations ---------- */
+const MENS = [["taille","Tour de taille"],["hanches","Tour de hanches"],["bras","Tour de bras"],["cuisse","Tour de cuisse"]];
+$("mDate").value = dayKey(Date.now());
+$("addMens").onclick = () => {
+  const d = $("mDate").value; if (!d) return;
+  const e = {date:d}; let any = false;
+  MENS.forEach(([k]) => { const v = num($("m_"+k).value); if (v >= 10) { e[k] = v; any = true; } });
+  if (!any) { $("m_taille").focus(); return; }
+  S.mens = (S.mens || []).filter(x => x.date !== d); S.mens.push(e); S.mens.sort((a,b) => a.date.localeCompare(b.date));
+  save(); MENS.forEach(([k]) => $("m_"+k).value = ""); renderMens();
+  if (e.taille) { $("cTour").value = e.taille; S.calc = {...(S.calc||{}), tour:e.taille}; save(); renderCalc(); }
+};
+$("mSel").onchange = renderMens;
+function renderMens(){
+  const L = S.mens || [];
+  $("mensList").innerHTML = L.length ? [...L].reverse().map(x => `<tr><td>${new Date(x.date).toLocaleDateString("fr-FR")}</td>
+    ${MENS.map(([k]) => `<td class="n">${x[k] ? x[k] : "—"}</td>`).join("")}<td><button class="del" data-d="${x.date}">✕</button></td></tr>`).join("")
+    : `<tr><td colspan="6" class="muted">Aucune mesure.</td></tr>`;
+  $("mensList").querySelectorAll("button").forEach(b => b.onclick = () => { S.mens = L.filter(x => x.date !== b.dataset.d); save(); renderMens(); });
+  const k = $("mSel").value, P = L.filter(x => x[k]).map(x => ({d:x.date, v:x[k]}));
+  $("mensChart").innerHTML = P.length < 2 ? `<p class="muted">La courbe apparaît à partir de deux mesures.</p>` : lineChart(P, "cm", "Évolution des mensurations");
+  // indicateurs
+  const lastOf = key => { for (let i = L.length-1; i >= 0; i--) if (L[i][key]) return L[i]; return null; };
+  const t = lastOf("taille"), hp = lastOf("hanches"), sexe = S.profile ? S.profile.sexe : $("cSexe").value;
+  let kpi = "";
+  MENS.forEach(([key, lab]) => {
+    const pts = L.filter(x => x[key]); if (!pts.length) return;
+    const d = pts.length > 1 ? pts.at(-1)[key] - pts[0][key] : null;
+    kpi += `<div><b>${pts.at(-1)[key]} cm</b><span class="muted">${lab.replace("Tour de ","")}${d !== null ? ` · ${d>0?"+":""}${fr1(d)} depuis le début` : ""}</span></div>`;
+  });
+  if (t && hp) {
+    const r = t.taille/hp.hanches, seuil = sexe === "h" ? 0.90 : 0.85;
+    kpi += `<div><b>${r.toFixed(2).replace(".",",")}</b><span class="muted">taille / hanches ${r >= seuil ? "⚠️ au-dessus du" : "✅ sous le"} seuil OMS (${String(seuil).replace(".",",")})</span></div>`;
+  }
+  $("mensKpi").innerHTML = kpi || `<p class="muted" style="margin:0">Mesurez-vous toutes les 2 à 4 semaines : le tour de taille baisse parfois alors que le poids stagne.</p>`;
 }
 /* ---------- Calcul IMC & poids santé ---------- */
 const fr1 = n => n.toFixed(1).replace(".", ",");
@@ -692,6 +841,8 @@ function prefillCalc(){
   if (!$("cPoids").value && (last || p)) $("cPoids").value = last ? last.kg : p.poids;
   if (p) $("cSexe").value = p.sexe;
   if (S.calc) { if (S.calc.cible) $("cCible").value = S.calc.cible; if (S.calc.tour) $("cTour").value = S.calc.tour; }
+  const lt = (S.mens || []).filter(x => x.taille).at(-1);
+  if (lt) $("cTour").value = lt.taille;
   renderCalc();
 }
 ["cTaille","cPoids","cCible","cTour","cSexe"].forEach(id => $(id).addEventListener("input", () => {
@@ -918,9 +1069,9 @@ $("notifBtn").onclick = async () => {
   if (r === "granted") notify("Notifications activées", "Vous serez prévenu 30 min avant la fin du jeûne, puis à la fin.");
   updNotif();
 };
-async function notify(title, body){
+async function notify(title, body, tag = "equilibre-jeune"){
   if (!canNotif || Notification.permission !== "granted") return;
-  const opts = {body, icon:"icon-192.png", badge:"icon-192.png", tag:"equilibre-jeune", renotify:true, vibrate:[200,100,200]};
+  const opts = {body, icon:"icon-192.png", badge:"icon-192.png", tag, renotify:true, vibrate:[200,100,200]};
   try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) { await reg.showNotification(title, opts); return; } } catch(e) {}
   try { new Notification(title, opts); } catch(e) {}
 }
@@ -938,13 +1089,145 @@ $("icsBtn").onclick = () => {
   a.href = URL.createObjectURL(new Blob([ics], {type:"text/calendar"})); a.download = "fin-du-jeune.ics"; a.click();
 };
 
+/* ---------- Défis de la semaine ---------- */
+const DEFIS_AUTO = [
+  {id:"eau", ico:"💧", t:"Atteindre votre objectif d'eau", goal:5, unit:"jours", count:d => d.filter(k => (S.water[k]||0) >= waterGoal()).length},
+  {id:"jeunes", ico:"⏱️", t:"Réussir vos jeûnes", goal:5, unit:"jeûnes", count:d => S.fasts.filter(f => d.includes(dayKey(f.end)) && f.end-f.start >= f.target*3600000).length},
+  {id:"journal", ico:"📝", t:"Noter vos repas", goal:5, unit:"jours", count:d => d.filter(k => (S.meals[k]||[]).length).length}
+];
+const DEFIS_MANU = [
+  {id:"legumes", ico:"🥦", t:"5 fruits et légumes dans la journée", goal:5},
+  {id:"marche", ico:"🚶", t:"30 min de marche ou d'activité", goal:5},
+  {id:"sucre", ico:"🚫", t:"Aucune boisson sucrée de la journée", goal:7},
+  {id:"legumineuses", ico:"🫘", t:"Un repas avec des légumineuses", goal:2},
+  {id:"poisson", ico:"🐟", t:"Du poisson (dont un gras dans la semaine)", goal:2},
+  {id:"ecran", ico:"📵", t:"Un repas sans écran", goal:5},
+  {id:"coucher", ico:"🌙", t:"Dernier repas 3 h avant le coucher", goal:5}
+];
+function defisOf(mk){
+  const n = Math.floor(new Date(mk+"T12:00").getTime() / (7*86400000));
+  return [DEFIS_AUTO[n % 3], DEFIS_MANU[(n*2) % 7], DEFIS_MANU[(n*2+1) % 7]];
+}
+function renderDefis(){
+  S.chk ||= {}; S.badges ||= {};
+  const mk = mondayKey(Date.now()), days = weekDays(mk), today = dayKey(Date.now());
+  const D = defisOf(mk);
+  $("defisWeek").textContent = `Semaine du ${new Date(mk+"T12:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long"})} : 3 défis, renouvelés chaque lundi. Les défis 💧 ⏱️ 📝 se remplissent tout seuls ; cochez les autres jour par jour.`;
+  let allDone = true;
+  $("defisList").innerHTML = D.map(d => {
+    const manual = !d.count;
+    const checked = manual ? ((S.chk[mk] ||= {})[d.id] ||= []) : null;
+    const v = manual ? checked.length : d.count(days);
+    const done = v >= d.goal; if (!done) allDone = false;
+    const key = `${mk}:${d.id}`;
+    if (done) S.badges[key] = {ico:d.ico, t:d.t, mk}; else delete S.badges[key];
+    return `<div class="defi"><div class="defi-h"><span>${d.ico} <b>${esc(d.t)}</b></span>
+      <span class="${done ? "pill" : "muted"}">${done ? "✅ réussi" : `${Math.min(v,d.goal)} / ${d.goal} ${d.unit || "jours"}`}</span></div>
+      <div class="bar"><i style="width:${Math.min(100, v/d.goal*100)}%"></i></div>
+      ${manual ? `<div class="days7">${days.map((k,i) => `<button data-d="${d.id}" data-k="${k}" class="${checked.includes(k) ? "on" : ""}" ${k > today ? "disabled" : ""} title="${new Date(k+"T12:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric"})}">${JOURS[i]}</button>`).join("")}</div>` : ""}
+    </div>`;
+  }).join("");
+  const pk = `${mk}:semaine`;
+  if (allDone) S.badges[pk] = {ico:"🏆", t:"Semaine parfaite : les 3 défis réussis", mk}; else delete S.badges[pk];
+  save();
+  $("defisList").querySelectorAll(".days7 button").forEach(b => b.onclick = () => {
+    const arr = S.chk[mk][b.dataset.d], k = b.dataset.k, i = arr.indexOf(k);
+    if (i >= 0) arr.splice(i,1); else arr.push(k);
+    save(); renderDefis();
+  });
+  const B = Object.values(S.badges).sort((a,b) => b.mk.localeCompare(a.mk));
+  $("badges").innerHTML = B.length
+    ? `<p class="muted" style="margin-top:0">${B.length} badge${B.length>1?"s":""} gagné${B.length>1?"s":""}.</p><div class="badgegrid">${B.map(b =>
+        `<span class="badge" title="Semaine du ${new Date(b.mk+"T12:00").toLocaleDateString("fr-FR")}">${b.ico} ${esc(b.t)} <span class="muted">· ${new Date(b.mk+"T12:00").toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"})}</span></span>`).join("")}</div>`
+    : `<p class="muted" style="margin:0">Réussissez un défi pour gagner votre premier badge.</p>`;
+}
+
+/* ---------- Conseil du jour ---------- */
+const TIPS_FAST = [
+  ["Notez l'heure exacte de votre dernier repas : c'est le vrai début du jeûne.", "Se brosser les dents après le dernier repas est un signal simple de fin de journée alimentaire."],
+  ["La faim vient souvent à heure fixe, par habitude, et passe en général en 15 à 20 minutes : buvez un verre d'eau ou un thé.", "Le sommeil fait une grande partie du travail : un jeûne de 12 h se passe surtout la nuit."],
+  ["Café noir ou thé sans sucre : sans lait ni sucre, ils ne rompent pas le jeûne et aident à passer le cap du matin.", "Occupez-vous : la faim se remarque davantage quand on s'ennuie. Une courte marche aide souvent."],
+  ["Buvez régulièrement ; une pincée de sel dans l'eau peut éviter les maux de tête.", "Faiblesse, vertiges, malaise : mangez. Réussir un jeûne n'est jamais une obligation."],
+  ["Au-delà de 24 h, surveillez les signes de malaise et rompez le jeûne en douceur, avec un repas léger.", "Jeûne prolongé : pensez aux sels minéraux (sodium, potassium, magnésium) et parlez-en à votre médecin."],
+  ["Au-delà de 36 h : uniquement avec un suivi médical.", "Rompez un long jeûne par un petit repas facile à digérer, puis un repas normal quelques heures plus tard."]
+];
+const TIPS_EAT = [
+  "Commencez le repas par des légumes : leurs fibres aident à se sentir rassasié.",
+  "Des protéines à chaque repas (œufs, poisson, viande, légumineuses, laitages) : elles calent et préservent les muscles.",
+  "Mangez lentement : la sensation de satiété met une vingtaine de minutes à s'installer.",
+  "Rompre le jeûne ne veut pas dire compenser : un repas normal et complet suffit.",
+  "Préférez les féculents complets (pain complet, riz complet, flocons d'avoine) : ils tiennent plus longtemps.",
+  "Une poignée d'amandes ou de noix est une bonne collation dans la fenêtre de repas.",
+  "Jus et sodas comptent comme du sucre : l'eau reste la boisson de référence.",
+  "Préparez votre premier repas à l'avance : on choisit mieux quand on n'a pas faim."
+];
+const TIPS_52 = [
+  "Jour 5:2 : misez sur les légumes et la soupe, très rassasiants pour peu de calories.",
+  "Jour 5:2 : concentrez vos 500 à 600 kcal sur un ou deux repas riches en protéines.",
+  "Jour 5:2 : évitez le sport intense aujourd'hui, une marche suffit."
+];
+function renderTip(){
+  const dn = Math.floor((Date.now() - new Date().getTimezoneOffset()*60000) / 86400000);
+  let ico = "💡", title = "Conseil du jour", txt;
+  if (S.fast) {
+    const h = (Date.now() - S.fast.start)/3600000;
+    let i = 0; PHASES.forEach((p,j) => { if (h >= p.h) i = j; });
+    ico = "⏱️"; title = `Pendant le jeûne · ${PHASES[i].t}`; txt = TIPS_FAST[i][dn % TIPS_FAST[i].length];
+  } else if ((S.days52 || {})[dayKey(Date.now())]) {
+    ico = "🥗"; title = "Conseil du jour 5:2"; txt = TIPS_52[dn % TIPS_52.length];
+  } else txt = TIPS_EAT[dn % TIPS_EAT.length];
+  if ($("tipTxt").textContent !== txt) { $("tipIco").textContent = ico; $("tipTitle").textContent = title; $("tipTxt").textContent = txt; }
+}
+
+/* ---------- Jour 5:2 ---------- */
+$("is52").onchange = e => {
+  S.days52 ||= {}; const k = $("day").value;
+  if (e.target.checked) S.days52[k] = true; else delete S.days52[k];
+  save(); renderDay();
+};
+
+/* ---------- Rappels pour boire ---------- */
+S.waterRem ||= {on:false, every:120, from:"08:00", to:"20:00", last:0};
+function syncWr(){
+  const R = S.waterRem;
+  $("wrOn").checked = R.on; $("wrEvery").value = String(R.every); $("wrFrom").value = R.from; $("wrTo").value = R.to;
+  $("wrBox").style.opacity = R.on ? 1 : .5;
+}
+$("wrOn").onchange = async e => {
+  S.waterRem.on = e.target.checked;
+  if (S.waterRem.on && canNotif && Notification.permission === "default") { await Notification.requestPermission(); updNotif(); }
+  if (S.waterRem.on && (!canNotif || Notification.permission !== "granted"))
+    alert("Les notifications ne sont pas autorisées : les rappels ne pourront pas s'afficher. Autorisez-les dans les réglages du navigateur.");
+  S.waterRem.last = Date.now(); save(); syncWr();
+};
+["wrEvery","wrFrom","wrTo"].forEach(id => $(id).onchange = () => {
+  S.waterRem.every = num($("wrEvery").value) || 120; S.waterRem.from = $("wrFrom").value || "08:00"; S.waterRem.to = $("wrTo").value || "20:00";
+  save(); syncWr();
+});
+function waterTick(){
+  const R = S.waterRem; if (!R.on) return;
+  const now = new Date(), mins = now.getHours()*60 + now.getMinutes();
+  const toM = s => { const [h,m] = s.split(":").map(Number); return h*60+m; };
+  if (mins < toM(R.from) || mins >= toM(R.to)) return;
+  const k = dayKey(now), n = S.water[k] || 0, goal = waterGoal();
+  if (n >= goal) return;
+  const startToday = new Date(now); startToday.setHours(0,0,0,0); startToday.setMinutes(toM(R.from));
+  const ref = Math.max(R.last || 0, S.waterLastAdd || 0, startToday.getTime());
+  if (Date.now() - ref >= R.every*60000) {
+    R.last = Date.now(); save();
+    notify("💧 Pensez à boire", `${n} verre${n>1?"s":""} sur ${goal} aujourd'hui. Un grand verre d'eau maintenant ?`, "equilibre-eau");
+  }
+}
+
 /* ---------- Application installable (hors ligne) ---------- */
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* ---------- Démarrage ---------- */
-renderFast(); renderHist(); renderDay(); renderWeights(); renderProfil(); renderPlan(); updNotif(); prefillCalc();
+renderFast(); renderHist(); renderDay(); renderWeights(); renderProfil(); renderPlan(); updNotif(); prefillCalc(); renderMens();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderFast(); renderPlan(); } });
-setInterval(renderFast, 1000);
+syncWr();
+renderDefis(); renderTip();
+setInterval(() => { renderFast(); waterTick(); renderTip(); }, 1000);
 </script>
 </body>
 </html>
