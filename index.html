@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f7d5b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Équilibre">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Équilibre — jeûne & alimentation</title>
+<style>
+:root{
+  --bg:#f5f7f4; --card:#ffffff; --ink:#1d2a24; --muted:#5f6f67; --line:#dfe6e1;
+  --accent:#2f7d5b; --accent-2:#e0f0e8; --warn:#b8580f; --warn-bg:#fdf0e4; --danger:#b3261e;
+  --radius:14px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#121815; --card:#1b231f; --ink:#e7eee9; --muted:#9db0a6; --line:#2c3832;
+    --accent:#5cc092; --accent-2:#1f3a2d; --warn:#f0a060; --warn-bg:#3a2a1c; --danger:#ff8a80; }
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+header{padding:18px 20px 0;max-width:980px;margin:auto}
+header h1{margin:0;font-size:1.5rem}
+header p{margin:2px 0 0;color:var(--muted);font-size:.92rem}
+nav{display:flex;gap:6px;flex-wrap:wrap;max-width:980px;margin:14px auto 0;padding:0 20px}
+nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:999px;cursor:pointer;font:inherit}
+nav button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+main{max-width:980px;margin:auto;padding:16px 20px 60px}
+section.tab{display:none}
+section.tab.on{display:block}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.card h2{margin:0 0 10px;font-size:1.08rem}
+.card h3{margin:14px 0 6px;font-size:.98rem}
+label{display:block;font-size:.85rem;color:var(--muted);margin:8px 0 3px}
+input,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.row>*{flex:1;min-width:90px}
+button.btn{border:0;background:var(--accent);color:#fff;padding:9px 16px;border-radius:9px;cursor:pointer;font:inherit;font-weight:600}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+button.small{padding:4px 10px;font-size:.85rem;font-weight:500}
+button.del{background:transparent;border:0;color:var(--danger);cursor:pointer;font-size:1rem}
+.muted{color:var(--muted)}
+.big{font-size:2rem;font-weight:700;font-variant-numeric:tabular-nums}
+.ringwrap{display:flex;justify-content:center;position:relative;margin:6px 0}
+.ringtext{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.phases{list-style:none;padding:0;margin:0}
+.phases li{padding:8px 10px;border-left:3px solid var(--line);margin:4px 0;border-radius:0 8px 8px 0}
+.phases li.now{border-color:var(--accent);background:var(--accent-2)}
+.phases li.done{opacity:.6}
+.phases b{display:block}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:3px 0 8px}
+.bar>i{display:block;height:100%;background:var(--accent)}
+.bar.over>i{background:var(--warn)}
+.alert{background:var(--warn-bg);color:var(--ink);border-left:4px solid var(--warn);padding:10px 12px;border-radius:8px;font-size:.92rem}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--accent-2);font-size:.82rem}
+.glasses{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.glass{width:26px;height:34px;border:2px solid var(--accent);border-radius:3px 3px 8px 8px;cursor:pointer;background:transparent}
+.glass.full{background:var(--accent)}
+.kpi{display:flex;gap:18px;flex-wrap:wrap}
+.kpi div{min-width:90px}
+.kpi b{display:block;font-size:1.35rem}
+svg text{fill:var(--muted);font-size:11px}
+details{border-top:1px solid var(--line);padding:8px 0}
+summary{cursor:pointer;font-weight:600}
+footer{max-width:980px;margin:auto;padding:0 20px 30px;color:var(--muted);font-size:.82rem}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.checks label{display:flex;gap:8px;align-items:flex-start;color:var(--ink);font-size:.92rem;margin:6px 0}
+.checks input{width:auto;margin-top:4px}
+.result-h{font-size:2.6rem;font-weight:800;color:var(--accent);line-height:1}
+.why li{margin:4px 0}
+.imcscale{display:flex;height:14px;border-radius:99px;overflow:hidden;margin:0 0 4px}
+.imcscale span{display:block;height:100%}
+.imcmark{position:absolute;top:-20px;transform:translateX(-50%);font-size:.75rem;font-weight:700;white-space:nowrap}
+.imcmark::after{content:"";display:block;width:2px;height:28px;background:var(--ink);margin:0 auto}
+.imclegend{position:relative;height:16px;font-size:.72rem;color:var(--muted)}
+.imclegend span{position:absolute;transform:translateX(-50%)}
+.notif-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.notif-row button{flex:1;min-width:140px}
+/* ---- Téléphone ---- */
+input,select{font-size:16px} /* évite le zoom automatique sur iPhone */
+@media (max-width:640px){
+  body{padding-bottom:env(safe-area-inset-bottom)}
+  header{padding:14px 14px 0}
+  header h1{font-size:1.3rem}
+  nav{position:sticky;top:0;z-index:5;background:var(--bg);flex-wrap:nowrap;overflow-x:auto;padding:8px 14px;margin-top:8px;scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  nav button{white-space:nowrap;padding:8px 12px}
+  main{padding:10px 12px 50px}
+  .card{padding:14px;border-radius:12px}
+  .big{font-size:1.7rem}
+  .ringwrap svg{width:200px;height:200px}
+  table{font-size:.84rem}
+  th,td{padding:6px 3px}
+  .kpi{gap:12px}
+  .kpi div{min-width:80px}
+  .kpi b{font-size:1.15rem}
+  button.btn{padding:12px 16px}
+  .row>*{min-width:120px}
+  footer{padding:0 14px 24px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Équilibre</h1>
+  <p>Jeûne intermittent, repas, hydratation et poids. Vos données restent sur cet appareil.</p>
+</header>
+<nav role="tablist">
+  <button data-tab="jeune" aria-selected="true">Jeûne</button>
+  <button data-tab="plan" aria-selected="false">Mon plan</button>
+  <button data-tab="repas" aria-selected="false">Repas & eau</button>
+  <button data-tab="poids" aria-selected="false">Poids</button>
+  <button data-tab="profil" aria-selected="false">Profil & besoins</button>
+  <button data-tab="guide" aria-selected="false">Guide</button>
+</nav>
+
+<main>
+<!-- ============ JEÛNE ============ -->
+<section class="tab on" id="tab-jeune">
+  <div class="grid">
+    <div class="card">
+      <h2>Jeûne en cours</h2>
+      <div class="ringwrap">
+        <svg width="230" height="230" viewBox="0 0 230 230" aria-hidden="true">
+          <circle cx="115" cy="115" r="100" fill="none" stroke="var(--line)" stroke-width="14"/>
+          <circle id="ring" cx="115" cy="115" r="100" fill="none" stroke="var(--accent)" stroke-width="14"
+            stroke-linecap="round" transform="rotate(-90 115 115)" stroke-dasharray="628.3" stroke-dashoffset="628.3"/>
+        </svg>
+        <div class="ringtext">
+          <span class="muted" id="fastLabel">Pas de jeûne en cours</span>
+          <span class="big" id="fastElapsed">00:00:00</span>
+          <span class="muted" id="fastRemain"></span>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="protocol">Protocole</label>
+          <select id="protocol"></select>
+        </div>
+        <div>
+          <label for="fastStart">Début</label>
+          <input type="datetime-local" id="fastStart">
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="fastBtn">Commencer le jeûne</button>
+        <button class="btn ghost" id="fastCancel" hidden>Annuler</button>
+      </div>
+      <p class="muted" id="fastEnd" style="margin-bottom:0"></p>
+      <div class="notif-row">
+        <button class="btn ghost small" id="notifBtn">🔔 Activer les notifications</button>
+        <button class="btn ghost small" id="icsBtn" hidden>📅 Rappel dans l'agenda</button>
+      </div>
+      <p class="muted" id="notifTxt" style="font-size:.8rem;margin-bottom:0"></p>
+    </div>
+
+    <div class="card">
+      <h2>Ce qui se passe dans le corps</h2>
+      <p class="muted" style="margin-top:0;font-size:.86rem">Repères moyens : le rythme réel dépend du dernier repas, de l'activité et de chaque personne.</p>
+      <ul class="phases" id="phases"></ul>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>Historique</h2>
+    <div class="kpi" id="fastStats"></div>
+    <div class="tw"><table style="margin-top:10px">
+      <thead><tr><th>Début</th><th>Fin</th><th class="n">Durée</th><th class="n">Objectif</th><th></th></tr></thead>
+      <tbody id="fastHist"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<!-- ============ MON PLAN ============ -->
+<section class="tab" id="tab-plan">
+  <div class="grid">
+    <div class="card">
+      <h2>Combien de temps jeûner ?</h2>
+      <p class="muted" style="margin-top:0;font-size:.9rem">Répondez à ces questions : l'application calcule une durée de départ, une durée cible et les horaires de votre fenêtre de repas.</p>
+      <h3>1. Êtes-vous dans l'un de ces cas ?</h3>
+      <div class="checks" id="ciList"></div>
+      <div class="row">
+        <div><label for="qAge">Âge</label><input type="number" id="qAge" min="10" max="100"></div>
+        <div><label for="qExp">Votre expérience du jeûne</label>
+          <select id="qExp">
+            <option value="jamais">Jamais essayé</option>
+            <option value="debut">Je tiens déjà 12 à 14 h</option>
+            <option value="regulier">Je fais du 16 h régulièrement</option>
+            <option value="avance">Je dépasse 16 h sans difficulté</option>
+          </select></div>
+      </div>
+      <label for="qObj">Votre objectif principal</label>
+      <select id="qObj">
+        <option value="poids">Perdre du poids</option>
+        <option value="metab">Améliorer glycémie / métabolisme</option>
+        <option value="regul">Manger plus régulièrement, arrêter le grignotage</option>
+        <option value="maintien">Garder mon poids, bien-être</option>
+      </select>
+      <label for="qTol">Quand vous sautez un repas…</label>
+      <select id="qTol">
+        <option value="bien">Je le supporte bien</option>
+        <option value="faim">J'ai faim mais ça reste gérable</option>
+        <option value="malaise">Je me sens mal (tremblements, vertiges, gros maux de tête)</option>
+      </select>
+      <label for="qAct">Activité physique</label>
+      <select id="qAct">
+        <option value="faible">Faible à modérée</option>
+        <option value="intense">Sport intense ou métier physique</option>
+      </select>
+      <div class="row">
+        <div><label for="qLever">Heure de lever</label><input type="time" id="qLever" value="07:00"></div>
+        <div><label for="qCoucher">Heure de coucher</label><input type="time" id="qCoucher" value="23:00"></div>
+      </div>
+      <button class="btn" id="calcPlan" style="margin-top:14px">Calculer mon plan</button>
+    </div>
+
+    <div class="card">
+      <h2>Votre plan</h2>
+      <div id="planOut" class="muted">Remplissez le questionnaire puis cliquez sur « Calculer ».</div>
+      <div id="planAdapt"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>La méthode de calcul</h2>
+    <p>Aucune application grand public ne publie sa méthode ; celle-ci est construite à partir des études et des recommandations de santé, et chaque règle est visible.</p>
+    <ol class="why">
+      <li><b>Sécurité d'abord.</b> Grossesse, allaitement, moins de 18 ans, diabète traité, antécédents de troubles du comportement alimentaire, IMC sous 18,5 : pas de plan, avis médical. Ce sont les contre-indications citées par toutes les sources sérieuses.</li>
+      <li><b>Point de départ = votre expérience.</b> Jamais essayé → 12 h (soit la nuit, plus un dîner pas trop tard). Déjà 12–14 h → 14 h. 16 h régulier → 16 h. Les guides de pratique s'accordent à démarrer par 12:12 ou 14:10 avant le 16:8.</li>
+      <li><b>Cible = votre objectif.</b> Perte de poids ou métabolisme → 16 h, durée la plus étudiée. Grignotage → 14 h. Bien-être → 13 h. Pratiquant avancé visant le métabolisme → 18 h : une méta-analyse en réseau (2023) trouve un effet un peu plus net des fenêtres de 6 h sur l'insuline à jeun.</li>
+      <li><b>Plafonds.</b> 65 ans et plus → 14 h maximum (la priorité est de manger assez de protéines pour garder ses muscles). Sport intense → 16 h maximum. Malaises quand vous sautez un repas → 13 h maximum et avis médical.</li>
+      <li><b>Progression.</b> +1 h par semaine ; toutes les 2 semaines si la faim est difficile. Le palier suivant n'est proposé que si vous avez réussi au moins 80 % de vos jeûnes (4 minimum) sur les 7 derniers jours ; sous 50 %, l'application propose de redescendre d'1 h.</li>
+      <li><b>Horaires.</b> Dernier repas 3 h avant le coucher (sommeil, reflux). Une fenêtre placée plutôt tôt dans la journée semble un peu plus favorable, mais l'important est de pouvoir la tenir.</li>
+    </ol>
+    <p class="muted" style="font-size:.88rem">À savoir : à calories égales, le jeûne intermittent fait perdre à peu près autant de poids qu'un régime classique (perte moyenne modeste, de l'ordre de 1 à 3 kg dans les essais). Son intérêt est surtout d'être plus simple à suivre. Allonger la durée n'apporte pas grand-chose si ce qui est mangé dans la fenêtre ne change pas.</p>
+  </div>
+</section>
+
+<!-- ============ REPAS ============ -->
+<section class="tab" id="tab-repas">
+  <div class="row" style="max-width:320px;margin-bottom:12px">
+    <div><label for="day">Journée</label><input type="date" id="day"></div>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h2>Ajouter un aliment</h2>
+      <label for="food">Aliment de la liste (valeurs pour 100 g)</label>
+      <select id="food"><option value="">— Saisie libre —</option></select>
+      <div class="row">
+        <div><label for="grams">Quantité (g)</label><input type="number" id="grams" min="0" value="100"></div>
+        <div><label for="mealTime">Moment</label>
+          <select id="mealTime"><option>Petit-déjeuner</option><option>Déjeuner</option><option>Collation</option><option>Dîner</option></select></div>
+      </div>
+      <label for="mName">Nom</label><input id="mName" placeholder="ex. Salade composée">
+      <div class="row">
+        <div><label for="mKcal">kcal</label><input type="number" id="mKcal" min="0"></div>
+        <div><label for="mP">Protéines (g)</label><input type="number" id="mP" min="0" step="0.1"></div>
+        <div><label for="mG">Glucides (g)</label><input type="number" id="mG" min="0" step="0.1"></div>
+        <div><label for="mL">Lipides (g)</label><input type="number" id="mL" min="0" step="0.1"></div>
+      </div>
+      <button class="btn" id="addMeal" style="margin-top:12px">Ajouter</button>
+      <p class="muted" style="font-size:.8rem">Valeurs de la liste : moyennes arrondies, ordre de grandeur de la table Ciqual (ANSES). Pour un produit emballé, reprenez l'étiquette.</p>
+    </div>
+
+    <div class="card">
+      <h2>Bilan du jour</h2>
+      <div id="dayTotals"></div>
+      <h3>Hydratation</h3>
+      <div class="glasses" id="glasses"></div>
+      <p class="muted" id="waterTxt" style="margin:0"></p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h2>Journal</h2>
+    <div class="tw"><table>
+      <thead><tr><th>Moment</th><th>Aliment</th><th class="n">kcal</th><th class="n">P</th><th class="n">G</th><th class="n">L</th><th></th></tr></thead>
+      <tbody id="mealList"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<!-- ============ POIDS ============ -->
+<section class="tab" id="tab-poids">
+  <div class="grid">
+    <div class="card">
+      <h2>Nouvelle pesée</h2>
+      <div class="row">
+        <div><label for="wDate">Date</label><input type="date" id="wDate"></div>
+        <div><label for="wKg">Poids (kg)</label><input type="number" id="wKg" step="0.1" min="20"></div>
+      </div>
+      <button class="btn" id="addW" style="margin-top:12px">Enregistrer</button>
+      <p class="muted" style="font-size:.85rem">Conseil : pesez-vous au même moment (le matin, à jeun) et regardez la tendance sur plusieurs semaines, pas le chiffre d'un jour.</p>
+    </div>
+    <div class="card">
+      <h2>Indicateurs</h2>
+      <div class="kpi" id="wKpi"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h2>Calcul de l'IMC et du poids santé</h2>
+    <div class="grid">
+      <div>
+        <div class="row">
+          <div><label for="cTaille">Taille (cm)</label><input type="number" id="cTaille" min="120" max="230"></div>
+          <div><label for="cPoids">Poids actuel (kg)</label><input type="number" id="cPoids" step="0.1" min="30"></div>
+        </div>
+        <div class="row">
+          <div><label for="cCible">Poids visé (kg, facultatif)</label><input type="number" id="cCible" step="0.1" min="30"></div>
+          <div><label for="cTour">Tour de taille (cm, facultatif)</label><input type="number" id="cTour" min="40" max="200"></div>
+        </div>
+        <label for="cSexe">Sexe</label>
+        <select id="cSexe"><option value="h">Homme</option><option value="f">Femme</option></select>
+        <p class="muted" style="font-size:.8rem">Tour de taille : mètre ruban à mi-distance entre la dernière côte et le haut de la hanche, en fin d'expiration.</p>
+      </div>
+      <div id="calcOut" class="muted">Indiquez votre taille et votre poids.</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>Évolution</h2>
+    <div id="wChart"></div>
+    <div class="tw"><table style="margin-top:10px"><thead><tr><th>Date</th><th class="n">Poids</th><th class="n">Écart</th><th></th></tr></thead><tbody id="wList"></tbody></table></div>
+  </div>
+</section>
+
+<!-- ============ PROFIL ============ -->
+<section class="tab" id="tab-profil">
+  <div class="grid">
+    <div class="card">
+      <h2>Votre profil</h2>
+      <div class="row">
+        <div><label for="pSexe">Sexe</label><select id="pSexe"><option value="h">Homme</option><option value="f">Femme</option></select></div>
+        <div><label for="pAge">Âge</label><input type="number" id="pAge" min="18" max="100"></div>
+      </div>
+      <div class="row">
+        <div><label for="pTaille">Taille (cm)</label><input type="number" id="pTaille" min="120" max="230"></div>
+        <div><label for="pPoids">Poids (kg)</label><input type="number" id="pPoids" step="0.1" min="30"></div>
+      </div>
+      <label for="pAct">Activité</label>
+      <select id="pAct">
+        <option value="1.2">Sédentaire (bureau, peu de marche)</option>
+        <option value="1.375">Légère (1–3 séances / semaine)</option>
+        <option value="1.55">Modérée (3–5 séances / semaine)</option>
+        <option value="1.725">Élevée (6–7 séances / semaine)</option>
+        <option value="1.9">Très élevée (métier physique + sport)</option>
+      </select>
+      <label for="pObj">Objectif</label>
+      <select id="pObj">
+        <option value="perte">Perdre du poids (déficit ≈ 15 %)</option>
+        <option value="maintien">Maintenir</option>
+        <option value="prise">Prendre de la masse (surplus ≈ 10 %)</option>
+      </select>
+      <button class="btn" id="saveProfil" style="margin-top:12px">Calculer et enregistrer</button>
+    </div>
+    <div class="card">
+      <h2>Vos besoins estimés</h2>
+      <div id="besoins" class="muted">Renseignez votre profil.</div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h2>Sauvegarde</h2>
+    <p class="muted" style="margin-top:0">Les données sont stockées dans ce navigateur. Exportez-les pour les garder ou les passer sur un autre appareil.</p>
+    <div class="row" style="max-width:520px">
+      <button class="btn ghost" id="exportBtn">Exporter (JSON)</button>
+      <button class="btn ghost" id="importBtn">Importer</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+    </div>
+  </div>
+</section>
+
+<!-- ============ GUIDE ============ -->
+<section class="tab" id="tab-guide">
+  <div class="alert" style="margin-bottom:14px">
+    <b>Avant de jeûner, demandez l'avis d'un médecin</b> si vous êtes dans l'un de ces cas : grossesse ou allaitement, moins de 18 ans, diabète (surtout sous insuline ou sulfamides), antécédents de troubles du comportement alimentaire, dénutrition ou IMC &lt; 18,5, traitement à prendre pendant les repas, maladie chronique. Cette application informe ; elle ne remplace pas un avis médical.
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h2>Les principaux protocoles</h2>
+      <details open><summary>12:12 et 14:10 — pour débuter</summary><p>12 ou 14 h sans manger, nuit comprise. En pratique : dîner à 20 h, petit-déjeuner à 8 h ou 10 h. Bon point de départ pour s'habituer.</p></details>
+      <details><summary>16:8 — le plus répandu</summary><p>16 h de jeûne, 8 h pour manger (ex. 12 h – 20 h). Le plus souvent : on saute le petit-déjeuner. Deux ou trois repas dans la fenêtre.</p></details>
+      <details><summary>18:6 et 20:4</summary><p>Fenêtre plus courte, plus difficile à tenir en apportant assez de protéines, de fibres et de micronutriments. À n'aborder qu'après le 16:8 bien installé.</p></details>
+      <details><summary>OMAD (un repas par jour, 23:1)</summary><p>Un seul repas. Exigeant ; risque de carences et de fringales. Pas recommandé en routine sans suivi.</p></details>
+      <details><summary>5:2</summary><p>5 jours d'alimentation normale, 2 jours non consécutifs limités à environ 500 kcal (femmes) ou 600 kcal (hommes).</p></details>
+      <details><summary>Jeûne de 24 h ou plus</summary><p>Une à deux fois par semaine au plus. Au-delà de 24–36 h : avis médical conseillé, attention aux électrolytes (sodium, potassium, magnésium).</p></details>
+    </div>
+    <div class="card">
+      <h2>Pendant le jeûne</h2>
+      <h3>Ce qui ne rompt pas le jeûne</h3>
+      <p>Eau plate ou gazeuse, café noir, thé ou infusion sans sucre. Une pincée de sel dans l'eau peut aider lors des jeûnes longs.</p>
+      <h3>Ce qui le rompt</h3>
+      <p>Tout apport calorique : lait, sucre, jus, bouillon gras, boissons « light » discutées (pas de calories mais goût sucré). Les gommes sans sucre sont tolérées par beaucoup.</p>
+      <h3>Rompre le jeûne</h3>
+      <p>Repas simple et complet : protéines (œufs, poisson, légumineuses, laitages), légumes, féculents complets, un peu de matière grasse. Éviter de compenser par un repas énorme ou très sucré.</p>
+      <h3>Signes pour arrêter</h3>
+      <p>Malaise, vertiges importants, palpitations, confusion, nausées persistantes : mangez et, si besoin, consultez.</p>
+    </div>
+    <div class="card">
+      <h2>Bien manger, au-delà du jeûne</h2>
+      <p>Le jeûne règle <i>quand</i> on mange ; la qualité de <i>ce qu'on mange</i> reste déterminante. Repères du PNNS (mangerbouger.fr) :</p>
+      <ul>
+        <li>Au moins 5 fruits et légumes par jour.</li>
+        <li>Légumineuses au moins 2 fois par semaine.</li>
+        <li>Féculents complets au quotidien.</li>
+        <li>Poisson 2 fois par semaine dont un gras.</li>
+        <li>Limiter viande rouge (&lt; 500 g / semaine) et charcuterie (&lt; 150 g / semaine).</li>
+        <li>Limiter sucre, sel, produits ultra-transformés et alcool.</li>
+        <li>Au moins 30 min d'activité physique par jour.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Ce que dit la recherche</h2>
+      <p>Pour la perte de poids, le jeûne intermittent donne des résultats <b>comparables</b> à une restriction calorique classique : son intérêt principal est d'être plus simple à suivre pour certaines personnes. Des effets sur la sensibilité à l'insuline et la tension sont observés, de façon variable.</p>
+      <p>L'« autophagie » souvent citée est surtout démontrée chez l'animal ; chez l'humain, la durée de jeûne qui la déclenche n'est pas établie.</p>
+      <h3>Sources</h3>
+      <ul style="font-size:.9rem">
+        <li><a href="https://www.mangerbouger.fr" target="_blank" rel="noopener">mangerbouger.fr</a> — repères du Programme national nutrition santé</li>
+        <li><a href="https://ciqual.anses.fr" target="_blank" rel="noopener">Table Ciqual (ANSES)</a> — composition des aliments</li>
+        <li><a href="https://www.who.int/fr/news-room/fact-sheets/detail/healthy-diet" target="_blank" rel="noopener">OMS — Alimentation saine</a></li>
+        <li>de Cabo R., Mattson M.P., « Effects of Intermittent Fasting on Health, Aging, and Disease », <i>NEJM</i>, 2019</li>
+        <li>Mifflin M.D., St Jeor S.T. et al., <i>Am J Clin Nutr</i>, 1990 — formule du métabolisme de base</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+<footer>Équilibre — application personnelle, hors ligne. Informations générales, pas un avis médical.</footer>
+
+<script>
+"use strict";
+/* ---------- Données de référence ---------- */
+const PROTOCOLS = [
+  {id:"12:12",h:12,label:"12:12 — débutant"},
+  {id:"14:10",h:14,label:"14:10"},
+  {id:"16:8", h:16,label:"16:8 — classique"},
+  {id:"18:6", h:18,label:"18:6"},
+  {id:"20:4", h:20,label:"20:4"},
+  {id:"23:1", h:23,label:"OMAD 23:1"},
+  {id:"24",   h:24,label:"24 h"},
+  {id:"36",   h:36,label:"36 h"}
+];
+const PHASES = [
+  {h:0,  t:"Digestion",            d:"La glycémie et l'insuline montent après le repas ; le corps utilise et stocke l'énergie apportée."},
+  {h:4,  t:"Retour au calme",      d:"Glycémie et insuline redescendent. Le foie commence à puiser dans ses réserves de glycogène."},
+  {h:12, t:"Bascule vers les graisses", d:"Le glycogène du foie diminue nettement ; la part des graisses dans l'énergie utilisée augmente. Des corps cétoniques apparaissent en faible quantité."},
+  {h:18, t:"Cétose légère",        d:"La production de corps cétoniques augmente. La faim vient souvent par vagues et passe."},
+  {h:24, t:"Glycogène bas",        d:"Réserves de glycogène hépatique très réduites ; les graisses deviennent la source principale. Hydratez-vous et surveillez les électrolytes."},
+  {h:36, t:"Jeûne prolongé",       d:"Au-delà : uniquement avec avis médical. Risque de fatigue, d'hypotension et de déséquilibre en sels minéraux."}
+];
+// pour 100 g : kcal, protéines, glucides, lipides (moyennes arrondies, ordre de grandeur Ciqual)
+const FOODS = [
+  ["Pomme",52,0.3,11.6,0.3],["Banane",90,1.1,20,0.3],["Orange",47,0.9,9,0.2],
+  ["Riz blanc cuit",130,2.7,28,0.3],["Pâtes cuites",150,5,30,0.9],["Pomme de terre cuite",85,2,18,0.1],
+  ["Pain baguette",275,9,55,1.3],["Pain complet",240,9,44,2.5],["Flocons d'avoine",370,13,60,7],
+  ["Lentilles cuites",115,9,17,0.5],["Pois chiches cuits",140,8,20,2.5],["Tofu",125,13,1.5,7.5],
+  ["Blanc de poulet cuit",165,31,0,3.6],["Steak haché 5 % cuit",150,26,0,5],["Saumon cuit",200,22,0,12],
+  ["Thon au naturel",110,25,0,1],["Œufs (≈ 2 œufs)",140,12.5,0.7,9.5],
+  ["Yaourt nature",60,4,5,3],["Fromage blanc 0 %",50,7.5,4,0.2],["Emmental",380,28,0,30],["Lait demi-écrémé",46,3.3,4.8,1.6],
+  ["Brocoli cuit",35,2.8,4,0.4],["Carotte crue",36,0.8,7.5,0.3],["Tomate",19,0.9,3,0.3],["Salade verte",15,1.3,1.5,0.2],["Avocat",160,2,2,15],
+  ["Huile d'olive",900,0,0,100],["Beurre",740,0.7,0.7,82],["Amandes",600,21,8,52],["Chocolat noir 70 %",570,8,33,42]
+];
+
+/* ---------- État ---------- */
+const KEY = "equilibre-v1";
+const S = Object.assign({profile:null, protocol:"16:8", fast:null, fasts:[], meals:{}, water:{}, weights:[]},
+  JSON.parse(localStorage.getItem(KEY) || "{}"));
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+
+/* ---------- Outils ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dayKey = d => new Date(d).toLocaleDateString("sv-SE");
+const toLocalInput = t => new Date(t - new Date(t).getTimezoneOffset()*60000).toISOString().slice(0,16);
+const pad = n => String(n).padStart(2,"0");
+const hms = ms => { const s=Math.max(0,Math.floor(ms/1000)); return `${pad(Math.floor(s/3600))}:${pad(Math.floor(s%3600/60))}:${pad(s%60)}`; };
+const hm  = ms => { const m=Math.round(ms/60000); return `${Math.floor(m/60)} h ${pad(m%60)}`; };
+const fmtDT = t => new Date(t).toLocaleString("fr-FR",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+const r1 = n => Math.round(n*10)/10;
+
+/* ---------- Onglets ---------- */
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x===b));
+  document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("on", s.id === "tab-"+b.dataset.tab));
+});
+
+/* ---------- Jeûne ---------- */
+function fillProtocols(){
+  $("protocol").innerHTML = (S.plan ? `<option value="plan">Mon plan — ${S.plan.h} h</option>` : "") +
+    PROTOCOLS.map(p => `<option value="${p.id}">${p.label}</option>`).join("");
+  if (S.protocol === "plan" && !S.plan) S.protocol = "16:8";
+  $("protocol").value = S.protocol;
+}
+fillProtocols();
+$("protocol").onchange = e => { S.protocol = e.target.value; if (S.fast) { S.fast.target = protoH(); S.fast.notified = S.fast.pre = false; } save(); renderFast(); };
+const protoH = () => S.protocol === "plan" && S.plan ? S.plan.h : (PROTOCOLS.find(p => p.id === S.protocol) || PROTOCOLS[2]).h;
+
+$("fastStart").onchange = e => {
+  if (!S.fast || !e.target.value) return;
+  const t = new Date(e.target.value).getTime();
+  if (t > Date.now()) { alert("Le début ne peut pas être dans le futur."); e.target.value = toLocalInput(S.fast.start); return; }
+  S.fast.start = t; save(); renderFast();
+};
+$("fastBtn").onclick = () => {
+  if (!S.fast) {
+    const v = $("fastStart").value; let t = v ? new Date(v).getTime() : Date.now();
+    if (t > Date.now()) t = Date.now();
+    S.fast = {start:t, target:protoH()};
+  } else {
+    S.fasts.unshift({start:S.fast.start, end:Date.now(), target:S.fast.target});
+    S.fast = null;
+  }
+  save(); renderFast(); renderHist(); renderPlan();
+};
+$("fastCancel").onclick = () => { if (confirm("Annuler ce jeûne sans l'enregistrer ?")) { S.fast=null; save(); renderFast(); } };
+
+function renderFast(){
+  const ring = $("ring"), C = 628.3;
+  $("phases").innerHTML = "";
+  if (!S.fast) {
+    ring.style.strokeDashoffset = C;
+    $("fastLabel").textContent = "Pas de jeûne en cours";
+    $("fastElapsed").textContent = "00:00:00";
+    $("fastRemain").textContent = `Objectif : ${protoH()} h`;
+    $("fastBtn").textContent = "Commencer le jeûne";
+    $("fastCancel").hidden = true;
+    $("icsBtn").hidden = true;
+    $("fastEnd").textContent = "Laissez « Début » vide pour démarrer maintenant, ou indiquez l'heure de votre dernier repas.";
+    PHASES.forEach(p => $("phases").insertAdjacentHTML("beforeend", `<li><b>${p.h} h — ${esc(p.t)}</b>${esc(p.d)}</li>`));
+    return;
+  }
+  const el = Date.now() - S.fast.start, tgt = S.fast.target*3600000, pct = Math.min(1, el/tgt);
+  ring.style.strokeDashoffset = C*(1-pct);
+  ring.style.stroke = el >= tgt ? "var(--warn)" : "var(--accent)";
+  $("fastLabel").textContent = el >= tgt ? "Objectif atteint 🎉" : `Jeûne ${S.fast.target} h · ${Math.floor(pct*100)} %`;
+  if (!S.fast.pre && el >= tgt - 30*60000 && el < tgt) { S.fast.pre = true; save(); notify("Plus que 30 minutes", `Votre jeûne de ${S.fast.target} h se termine à ${new Date(S.fast.start+tgt).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}.`); }
+  if (!S.fast.notified && el >= tgt) { S.fast.notified = S.fast.pre = true; save(); notify("Jeûne terminé 🎉", `Vous avez tenu ${S.fast.target} h. Rompez le jeûne avec un repas simple et complet.`); }
+  $("fastElapsed").textContent = hms(el);
+  $("fastRemain").textContent = el >= tgt ? `+${hm(el-tgt)} au-delà` : `reste ${hms(tgt-el)}`;
+  $("fastBtn").textContent = "Terminer le jeûne";
+  $("fastCancel").hidden = false;
+  $("icsBtn").hidden = el >= tgt;
+  $("fastEnd").textContent = `Fin prévue : ${fmtDT(S.fast.start + tgt)}`;
+  if (document.activeElement !== $("fastStart")) $("fastStart").value = toLocalInput(S.fast.start);
+  const h = el/3600000;
+  PHASES.forEach((p,i) => {
+    const next = PHASES[i+1] ? PHASES[i+1].h : Infinity;
+    const cls = h >= next ? "done" : (h >= p.h ? "now" : "");
+    $("phases").insertAdjacentHTML("beforeend", `<li class="${cls}"><b>${p.h} h — ${esc(p.t)}</b>${esc(p.d)}</li>`);
+  });
+}
+function renderHist(){
+  const f = S.fasts;
+  $("fastHist").innerHTML = f.length ? f.slice(0,30).map((x,i) => {
+    const d = x.end - x.start, ok = d >= x.target*3600000;
+    return `<tr><td>${fmtDT(x.start)}</td><td>${fmtDT(x.end)}</td><td class="n">${hm(d)}</td>
+      <td class="n">${x.target} h ${ok ? "✅" : "—"}</td><td><button class="del" data-i="${i}" title="Supprimer">✕</button></td></tr>`;
+  }).join("") : `<tr><td colspan="5" class="muted">Aucun jeûne terminé pour l'instant.</td></tr>`;
+  $("fastHist").querySelectorAll("button").forEach(b => b.onclick = () => { S.fasts.splice(+b.dataset.i,1); save(); renderHist(); });
+  // stats
+  const durs = f.map(x => x.end - x.start);
+  const okCount = f.filter(x => x.end - x.start >= x.target*3600000).length;
+  const days = new Set(f.filter(x => x.end - x.start >= x.target*3600000).map(x => dayKey(x.end)));
+  let streak = 0, d = new Date();
+  if (!days.has(dayKey(d))) d.setDate(d.getDate()-1);
+  while (days.has(dayKey(d))) { streak++; d.setDate(d.getDate()-1); }
+  const avg = durs.length ? durs.reduce((a,b)=>a+b,0)/durs.length : 0;
+  $("fastStats").innerHTML = `
+    <div><b>${f.length}</b><span class="muted">jeûnes</span></div>
+    <div><b>${f.length ? Math.round(okCount/f.length*100) : 0} %</b><span class="muted">objectifs atteints</span></div>
+    <div><b>${durs.length ? hm(avg) : "—"}</b><span class="muted">durée moyenne</span></div>
+    <div><b>${durs.length ? hm(Math.max(...durs)) : "—"}</b><span class="muted">record</span></div>
+    <div><b>${streak} j</b><span class="muted">série en cours</span></div>`;
+}
+
+/* ---------- Repas ---------- */
+$("food").insertAdjacentHTML("beforeend", FOODS.map((f,i) => `<option value="${i}">${esc(f[0])} — ${f[1]} kcal</option>`).join(""));
+function fillFromFood(){
+  const i = $("food").value; if (i === "") return;
+  const f = FOODS[i], g = num($("grams").value)/100;
+  $("mName").value = `${f[0]} (${num($("grams").value)} g)`;
+  $("mKcal").value = Math.round(f[1]*g); $("mP").value = r1(f[2]*g); $("mG").value = r1(f[3]*g); $("mL").value = r1(f[4]*g);
+}
+$("food").onchange = fillFromFood; $("grams").oninput = fillFromFood;
+$("day").value = dayKey(Date.now());
+$("day").onchange = renderDay;
+$("addMeal").onclick = () => {
+  const name = $("mName").value.trim();
+  if (!name) { $("mName").focus(); return; }
+  const k = $("day").value;
+  (S.meals[k] ||= []).push({id:Date.now(), moment:$("mealTime").value, nom:name,
+    kcal:num($("mKcal").value), p:num($("mP").value), g:num($("mG").value), l:num($("mL").value)});
+  save(); ["mName","mKcal","mP","mG","mL"].forEach(id => $(id).value = ""); $("food").value = ""; renderDay();
+};
+function targets(){
+  const p = S.profile; if (!p) return null;
+  const bmr = 10*p.poids + 6.25*p.taille - 5*p.age + (p.sexe === "h" ? 5 : -161);
+  const tdee = bmr * p.act;
+  let kcal = p.obj === "perte" ? tdee*0.85 : p.obj === "prise" ? tdee*1.10 : tdee;
+  const floor = p.sexe === "h" ? 1500 : 1200, floored = kcal < floor;
+  if (floored) kcal = floor;
+  const prot = p.poids * (p.obj === "maintien" ? 1.2 : 1.6);
+  const lip = kcal*0.30/9;
+  const glu = Math.max(0, (kcal - prot*4 - lip*9)/4);
+  const imc = p.poids / Math.pow(p.taille/100, 2);
+  return {bmr, tdee, kcal, prot, lip, glu, eau: p.poids*0.033, imc, floored};
+}
+function bar(label, v, t, unit){
+  const pct = t ? Math.min(100, v/t*100) : 0;
+  return `<div style="display:flex;justify-content:space-between;font-size:.9rem"><span>${label}</span><span>${Math.round(v)}${t ? " / "+Math.round(t) : ""} ${unit}</span></div>
+    <div class="bar ${t && v > t*1.05 ? "over" : ""}"><i style="width:${pct}%"></i></div>`;
+}
+function renderDay(){
+  const k = $("day").value, list = S.meals[k] || [], T = targets();
+  const order = ["Petit-déjeuner","Déjeuner","Collation","Dîner"];
+  const sorted = [...list].sort((a,b) => order.indexOf(a.moment) - order.indexOf(b.moment));
+  $("mealList").innerHTML = sorted.length ? sorted.map(m => `<tr><td>${esc(m.moment)}</td><td>${esc(m.nom)}</td>
+    <td class="n">${Math.round(m.kcal)}</td><td class="n">${r1(m.p)}</td><td class="n">${r1(m.g)}</td><td class="n">${r1(m.l)}</td>
+    <td><button class="del" data-id="${m.id}" title="Supprimer">✕</button></td></tr>`).join("")
+    : `<tr><td colspan="7" class="muted">Rien de noté ce jour-là.</td></tr>`;
+  $("mealList").querySelectorAll("button").forEach(b => b.onclick = () => {
+    S.meals[k] = list.filter(m => m.id !== +b.dataset.id); save(); renderDay();
+  });
+  const sum = list.reduce((a,m) => ({kcal:a.kcal+m.kcal, p:a.p+m.p, g:a.g+m.g, l:a.l+m.l}), {kcal:0,p:0,g:0,l:0});
+  $("dayTotals").innerHTML = (T ? "" : `<p class="muted" style="margin-top:0">Renseignez votre profil pour voir vos objectifs.</p>`) +
+    bar("Énergie", sum.kcal, T && T.kcal, "kcal") + bar("Protéines", sum.p, T && T.prot, "g") +
+    bar("Glucides", sum.g, T && T.glu, "g") + bar("Lipides", sum.l, T && T.lip, "g");
+  // eau : verres de 250 ml
+  const goal = T ? Math.ceil(T.eau*1000/250) : 8, n = S.water[k] || 0;
+  $("glasses").innerHTML = Array.from({length:Math.max(goal, n+1)}, (_,i) =>
+    `<button class="glass ${i<n ? "full" : ""}" data-i="${i}" title="${(i+1)*250} ml" aria-label="Verre ${i+1}"></button>`).join("");
+  $("glasses").querySelectorAll("button").forEach(b => b.onclick = () => {
+    const i = +b.dataset.i; S.water[k] = (i < n) ? i : i+1; save(); renderDay();
+  });
+  $("waterTxt").textContent = `${(n*0.25).toFixed(2).replace(".",",")} L sur ≈ ${(goal*0.25).toFixed(2).replace(".",",")} L (boissons ; l'alimentation apporte le reste).`;
+}
+
+/* ---------- Poids ---------- */
+$("wDate").value = dayKey(Date.now());
+$("addW").onclick = () => {
+  const kg = num($("wKg").value), d = $("wDate").value;
+  if (!kg || !d) return;
+  S.weights = S.weights.filter(w => w.date !== d); S.weights.push({date:d, kg});
+  S.weights.sort((a,b) => a.date.localeCompare(b.date));
+  if (S.profile && d >= (S.weights.at(-1)?.date || "")) S.profile.poids = kg;
+  save(); $("wKg").value = ""; renderWeights(); renderProfil(); renderDay();
+  $("cPoids").value = ""; prefillCalc();
+};
+function renderWeights(){
+  const W = S.weights;
+  $("wList").innerHTML = W.length ? [...W].reverse().map((w,i,arr) => {
+    const prev = arr[i+1], diff = prev ? w.kg - prev.kg : null;
+    return `<tr><td>${new Date(w.date).toLocaleDateString("fr-FR")}</td><td class="n">${w.kg.toFixed(1)} kg</td>
+      <td class="n">${diff === null ? "" : (diff>0?"+":"")+diff.toFixed(1)}</td><td><button class="del" data-d="${w.date}">✕</button></td></tr>`;
+  }).join("") : `<tr><td colspan="4" class="muted">Aucune pesée.</td></tr>`;
+  $("wList").querySelectorAll("button").forEach(b => b.onclick = () => { S.weights = W.filter(w => w.date !== b.dataset.d); save(); renderWeights(); });
+  const T = targets(), last = W.at(-1), first = W[0];
+  const wk = W.filter(w => (Date.now() - new Date(w.date)) < 30*86400000);
+  $("wKpi").innerHTML = `
+    <div><b>${last ? last.kg.toFixed(1)+" kg" : "—"}</b><span class="muted">dernier</span></div>
+    <div><b>${last && first !== last ? ((last.kg-first.kg)>0?"+":"")+(last.kg-first.kg).toFixed(1)+" kg" : "—"}</b><span class="muted">depuis le début</span></div>
+    <div><b>${wk.length > 1 ? ((wk.at(-1).kg-wk[0].kg)>0?"+":"")+(wk.at(-1).kg-wk[0].kg).toFixed(1)+" kg" : "—"}</b><span class="muted">sur 30 jours</span></div>
+    <div><b>${T ? T.imc.toFixed(1) : "—"}</b><span class="muted">IMC ${T ? imcLabel(T.imc) : ""}</span></div>`;
+  // graphique
+  if (W.length < 2) { $("wChart").innerHTML = `<p class="muted">Le graphique apparaît à partir de deux pesées.</p>`; return; }
+  const w = 900, h = 240, m = {l:40,r:12,t:12,b:26};
+  const xs = W.map(p => new Date(p.date).getTime()), ys = W.map(p => p.kg);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.floor(Math.min(...ys)-1), y1 = Math.ceil(Math.max(...ys)+1);
+  const X = t => m.l + (t-x0)/(x1-x0||1)*(w-m.l-m.r), Y = v => m.t + (y1-v)/(y1-y0)*(h-m.t-m.b);
+  const pts = W.map(p => `${X(new Date(p.date).getTime()).toFixed(1)},${Y(p.kg).toFixed(1)}`).join(" ");
+  let grid = "";
+  for (let v=y0; v<=y1; v+=Math.max(1,Math.round((y1-y0)/5))) grid += `<line x1="${m.l}" x2="${w-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+  const lbl = t => new Date(t).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"});
+  $("wChart").innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Courbe de poids">${grid}
+    <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+    ${W.map(p => `<circle cx="${X(new Date(p.date).getTime())}" cy="${Y(p.kg)}" r="3.5" fill="var(--accent)"><title>${lbl(new Date(p.date))} : ${p.kg} kg</title></circle>`).join("")}
+    <text x="${m.l}" y="${h-6}">${lbl(x0)}</text><text x="${w-m.r}" y="${h-6}" text-anchor="end">${lbl(x1)}</text></svg>`;
+}
+/* ---------- Calcul IMC & poids santé ---------- */
+const fr1 = n => n.toFixed(1).replace(".", ",");
+function prefillCalc(){
+  const p = S.profile, last = S.weights.at(-1);
+  if (p && !$("cTaille").value) $("cTaille").value = p.taille;
+  if (!$("cPoids").value && (last || p)) $("cPoids").value = last ? last.kg : p.poids;
+  if (p) $("cSexe").value = p.sexe;
+  if (S.calc) { if (S.calc.cible) $("cCible").value = S.calc.cible; if (S.calc.tour) $("cTour").value = S.calc.tour; }
+  renderCalc();
+}
+["cTaille","cPoids","cCible","cTour","cSexe"].forEach(id => $(id).addEventListener("input", () => {
+  S.calc = {cible:num($("cCible").value), tour:num($("cTour").value)}; save(); renderCalc();
+}));
+function renderCalc(){
+  const t = num($("cTaille").value)/100, kg = num($("cPoids").value), cible = num($("cCible").value), tour = num($("cTour").value), sexe = $("cSexe").value;
+  if (t < 1.2 || kg < 30) { $("calcOut").className = "muted"; $("calcOut").textContent = "Indiquez votre taille et votre poids."; return; }
+  $("calcOut").className = "";
+  const imc = kg/(t*t), min = 18.5*t*t, max = 24.9*t*t, ideal = 22*t*t;
+  const pos = v => Math.min(100, Math.max(0, (v-15)/25*100));
+  const seg = [[18.5,"#6fa8dc"],[25,"#2f9d6b"],[30,"#e3b341"],[35,"#e07b39"],[40,"#c94c3a"]];
+  let prev = 15, scale = "";
+  seg.forEach(([v,c]) => { scale += `<span style="width:${(v-prev)/25*100}%;background:${c}"></span>`; prev = v; });
+  let ecart;
+  if (kg > max) ecart = `Pour entrer dans la zone santé : <b>−${fr1(kg-max)} kg</b> (jusqu'à ${fr1(max)} kg).`;
+  else if (kg < min) ecart = `Pour entrer dans la zone santé : <b>+${fr1(min-kg)} kg</b> (jusqu'à ${fr1(min)} kg).`;
+  else ecart = `Vous êtes dans la zone santé.`;
+  let html = `
+    <div class="kpi"><div><b>${fr1(imc)}</b><span class="muted">IMC ${imcLabel(imc)}</span></div>
+      <div><b>${fr1(min)} – ${fr1(max)} kg</b><span class="muted">poids santé pour ${Math.round(t*100)} cm</span></div>
+      <div><b>${fr1(ideal)} kg</b><span class="muted">milieu de zone (IMC 22)</span></div></div>
+    <div style="position:relative;margin-top:26px"><div class="imcscale">${scale}</div><div class="imcmark" style="left:${pos(imc)}%">${fr1(imc)}</div></div>
+    <div class="imclegend">${[15,18.5,25,30,35,40].map(v => `<span style="left:${pos(v)}%">${String(v).replace(".",",")}</span>`).join("")}</div>
+    <p>${ecart}</p>`;
+  // Poids visé
+  if (cible >= 30) {
+    const imcC = cible/(t*t), diff = cible - kg;
+    html += `<h3>Poids visé : ${fr1(cible)} kg</h3><p>IMC à ce poids : <b>${fr1(imcC)}</b> ${imcLabel(imcC)} · écart ${diff>0?"+":""}${fr1(diff)} kg.</p>`;
+    if (imcC < 18.5) html += `<div class="alert">Ce poids est sous la zone santé (IMC &lt; 18,5). Il n'est pas conseillé de le viser.</div>`;
+    else if (Math.abs(diff) >= 0.5) {
+      const T = targets();
+      const weeks = r => Math.ceil(Math.abs(diff)/r);
+      html += `<p>Rythme conseillé : 0,5 à 1 kg par semaine → entre <b>${weeks(1)} et ${weeks(0.5)} semaines</b>.</p>`;
+      if (T && diff < 0 && S.profile.obj === "perte") {
+        const perSem = (T.tdee - T.kcal)*7/7700;
+        if (perSem > 0.05) html += `<p>Avec votre objectif calorique (${Math.round(T.kcal)} kcal/j, soit ${Math.round(T.tdee - T.kcal)} kcal de moins que votre dépense) : ≈ ${fr1(perSem)} kg/semaine, <b>environ ${weeks(perSem)} semaines</b>, soit vers le ${new Date(Date.now()+weeks(perSem)*7*86400000).toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"})}.</p>`;
+      }
+      html += `<p class="muted" style="font-size:.8rem">Estimation basée sur ≈ 7 700 kcal par kg : en pratique la perte ralentit avec le temps, la dépense diminuant avec le poids.</p>`;
+    }
+  }
+  // Tour de taille
+  if (tour >= 40) {
+    const s1 = sexe === "h" ? 94 : 80, s2 = sexe === "h" ? 102 : 88, ratio = tour/(t*100);
+    const niv = tour >= s2 ? "risque nettement augmenté" : tour >= s1 ? "risque augmenté" : "pas de risque particulier";
+    html += `<h3>Tour de taille : ${tour} cm</h3>
+      <p>${niv === "pas de risque particulier" ? "✅" : "⚠️"} ${niv} (seuils OMS : ${s1} cm et ${s2} cm).<br>
+      Rapport tour de taille / taille : <b>${ratio.toFixed(2).replace(".",",")}</b> — ${ratio < 0.5 ? "sous 0,5, c'est la cible" : ratio < 0.6 ? "au-dessus de 0,5 : graisse abdominale à surveiller" : "au-dessus de 0,6 : risque élevé"}.</p>`;
+  }
+  if (S.profile && S.profile.age >= 70) html += `<p class="alert">Après 70 ans, un IMC sous 22 est déjà un signe possible de dénutrition (HAS, 2021) : la zone « normale » ci-dessus ne s'applique pas telle quelle.</p>`;
+  html += `<p class="muted" style="font-size:.8rem">L'IMC ne distingue pas muscle et graisse : un sportif musclé peut avoir un IMC élevé sans excès de graisse. Le tour de taille complète l'information.</p>`;
+  $("calcOut").innerHTML = html;
+}
+const imcLabel = v => v < 18.5 ? "· maigreur" : v < 25 ? "· normal" : v < 30 ? "· surpoids" : "· obésité";
+
+/* ---------- Profil ---------- */
+$("saveProfil").onclick = () => {
+  const p = {sexe:$("pSexe").value, age:num($("pAge").value), taille:num($("pTaille").value), poids:num($("pPoids").value),
+    act:num($("pAct").value), obj:$("pObj").value};
+  if (p.age < 18 || !p.taille || !p.poids) { alert("Renseignez âge (18 ans minimum), taille et poids."); return; }
+  S.profile = p;
+  const today = dayKey(Date.now());
+  if (!S.weights.some(w => w.date === today)) { S.weights.push({date:today, kg:p.poids}); S.weights.sort((a,b)=>a.date.localeCompare(b.date)); }
+  save(); renderProfil(); renderDay(); renderWeights();
+  $("cTaille").value = ""; $("cPoids").value = ""; prefillCalc();
+};
+function renderProfil(){
+  const p = S.profile; if (!p) return;
+  $("pSexe").value = p.sexe; $("pAge").value = p.age; $("pTaille").value = p.taille; $("pPoids").value = p.poids;
+  $("pAct").value = String(p.act); $("pObj").value = p.obj;
+  const T = targets();
+  $("besoins").classList.remove("muted");
+  $("besoins").innerHTML = `
+    <div class="kpi">
+      <div><b>${Math.round(T.bmr)}</b><span class="muted">kcal · métabolisme de base</span></div>
+      <div><b>${Math.round(T.tdee)}</b><span class="muted">kcal · dépense totale</span></div>
+      <div><b>${Math.round(T.kcal)}</b><span class="muted">kcal · objectif / jour</span></div>
+    </div>
+    <h3>Répartition conseillée</h3>
+    <table><tr><td>Protéines</td><td class="n">${Math.round(T.prot)} g</td><td class="muted">${p.obj==="maintien"?"1,2":"1,6"} g/kg</td></tr>
+    <tr><td>Lipides</td><td class="n">${Math.round(T.lip)} g</td><td class="muted">30 % de l'énergie</td></tr>
+    <tr><td>Glucides</td><td class="n">${Math.round(T.glu)} g</td><td class="muted">le reste</td></tr>
+    <tr><td>Eau (boissons)</td><td class="n">${T.eau.toFixed(1).replace(".",",")} L</td><td class="muted">≈ 33 ml/kg</td></tr></table>
+    <p style="margin-bottom:0"><span class="pill">IMC ${T.imc.toFixed(1)} ${imcLabel(T.imc)}</span></p>
+    ${T.floored ? `<p class="alert" style="margin-top:10px">Le calcul donnait moins de ${p.sexe==="h"?1500:1200} kcal : l'objectif est relevé à ce plancher. Descendre plus bas sans suivi médical expose à des carences.</p>` : ""}
+    ${T.imc < 18.5 && p.obj==="perte" ? `<p class="alert" style="margin-top:10px">Votre IMC est déjà sous 18,5 : une perte de poids n'est pas conseillée.</p>` : ""}
+    <p class="muted" style="font-size:.82rem">Formule de Mifflin-St Jeor × niveau d'activité. Estimation à ± 10 % : ajustez selon l'évolution réelle de votre poids sur 2 à 3 semaines.</p>`;
+}
+
+/* ---------- Export / import ---------- */
+$("exportBtn").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S,null,2)], {type:"application/json"}));
+  a.download = `equilibre_${dayKey(Date.now())}.json`; a.click();
+};
+$("importBtn").onclick = () => $("importFile").click();
+$("importFile").onchange = async e => {
+  try {
+    const data = JSON.parse(await e.target.files[0].text());
+    if (typeof data !== "object" || !Array.isArray(data.fasts)) throw 0;
+    if (!confirm("Remplacer les données actuelles par celles du fichier ?")) return;
+    localStorage.setItem(KEY, JSON.stringify(data)); location.reload();
+  } catch { alert("Fichier non reconnu."); }
+};
+
+/* ---------- Mon plan : calcul de la durée de jeûne ---------- */
+const CI = [
+  ["grossesse","Grossesse ou allaitement"],
+  ["diabete","Diabète traité (insuline, sulfamides…)"],
+  ["tca","Antécédents de troubles du comportement alimentaire (anorexie, boulimie…)"],
+  ["medic","Traitement à prendre au cours des repas"],
+  ["chronique","Maladie chronique suivie (cœur, reins, foie…)"]
+];
+$("ciList").innerHTML = CI.map(([id,t]) => `<label><input type="checkbox" value="${id}"> ${t}</label>`).join("");
+const fmtMin = m => { const x = ((m % 1440) + 1440) % 1440; return `${pad(Math.floor(x/60))}:${pad(x%60)}`; };
+const windowTxt = (h, lastMeal) => `${fmtMin(lastMeal - (24-h)*60)} → ${fmtMin(lastMeal)}`;
+
+function readAnswers(){
+  return { ci:[...$("ciList").querySelectorAll("input:checked")].map(i => i.value), age:num($("qAge").value),
+    exp:$("qExp").value, obj:$("qObj").value, tol:$("qTol").value, act:$("qAct").value,
+    lever:$("qLever").value || "07:00", coucher:$("qCoucher").value || "23:00" };
+}
+function computePlan(a){
+  const imc = S.profile ? S.profile.poids / Math.pow(S.profile.taille/100, 2) : null;
+  const stops = [];
+  if (a.ci.length) stops.push("vous avez coché une situation où un jeûne doit être encadré par un médecin");
+  if (a.age && a.age < 18) stops.push("vous avez moins de 18 ans : les besoins de croissance passent avant le jeûne");
+  if (imc !== null && imc < 18.5) stops.push(`votre IMC (${imc.toFixed(1)}) est sous 18,5`);
+  if (stops.length) return {stop:true, why:stops};
+  const why = [];
+  let start = {jamais:12, debut:14, regulier:16, avance:16}[a.exp];
+  why.push(`Départ à ${start} h, d'après votre expérience.`);
+  let cible = {poids:16, metab:16, regul:14, maintien:13}[a.obj];
+  if (a.obj === "metab" && a.exp === "avance") { cible = 18; why.push("Cible 18 h : objectif métabolique et pratique déjà avancée."); }
+  else why.push(`Cible ${cible} h, d'après votre objectif.`);
+  let max = 18;
+  if (a.age >= 65) { max = 14; why.push("Plafond 14 h à partir de 65 ans : priorité à un apport suffisant en protéines pour garder vos muscles."); }
+  if (a.act === "intense" && max > 16) { max = 16; if (cible > 16) why.push("Plafond 16 h avec une activité physique intense."); }
+  if (a.tol === "malaise") { max = Math.min(max, 13); start = 12; why.push("Départ à 12 h et plafond 13 h, car vous vous sentez mal en sautant un repas. Parlez-en à votre médecin."); }
+  const rawStart = start, rawCible = cible;
+  cible = Math.min(cible, max); start = Math.min(start, cible);
+  if (cible < rawCible) why.push(`Cible ramenée de ${rawCible} h à ${cible} h par ce plafond.`);
+  if (start < rawStart && a.tol !== "malaise") why.push(`Départ ramené de ${rawStart} h à ${start} h.`);
+  const pas = a.tol === "bien" ? 7 : 14;
+  why.push(cible > start ? `Progression : +1 h ${pas === 7 ? "chaque semaine" : "toutes les 2 semaines"}, seulement si vos jeûnes sont réussis.`
+                         : "Vous êtes déjà à votre durée cible : l'enjeu est de la tenir dans le temps.");
+  const [ch, cm] = a.coucher.split(":").map(Number);
+  const lastMeal = (ch*60 + cm - 180 + 1440) % 1440;
+  why.push(`Dernier repas vers ${fmtMin(lastMeal)}, soit 3 h avant votre coucher.`);
+  return {stop:false, h:start, cible, pas, lastMeal, why};
+}
+let lastCalc = null;
+$("calcPlan").onclick = () => {
+  const a = readAnswers(); lastCalc = {a, p:computePlan(a)};
+  const p = lastCalc.p;
+  if (p.stop) {
+    $("planOut").innerHTML = `<div class="alert"><b>Pas de plan de jeûne proposé</b> : ${p.why.map(esc).join(" ; ")}.<br>Demandez l'avis de votre médecin avant de jeûner. Vous pouvez utiliser le reste de l'application (repas, eau, poids) sans jeûner.</div>`;
+    return;
+  }
+  const semaines = Math.ceil((p.cible - p.h) * p.pas / 7);
+  $("planOut").classList.remove("muted");
+  $("planOut").innerHTML = `
+    <div class="result-h">${p.h} h</div><div class="muted">de jeûne pour commencer</div>
+    <p><b>Fenêtre de repas :</b> ${windowTxt(p.h, p.lastMeal)}</p>
+    <p><b>Cible :</b> ${p.cible} h ${semaines ? `(atteinte en ${semaines} semaine${semaines>1?"s":""} environ)` : ""} — fenêtre ${windowTxt(p.cible, p.lastMeal)}</p>
+    <h3>Pourquoi ce résultat</h3><ul class="why">${p.why.map(w => `<li>${esc(w)}</li>`).join("")}</ul>
+    <button class="btn" id="usePlan">Utiliser ce plan</button>`;
+  $("usePlan").onclick = () => {
+    S.plan = {h:p.h, cible:p.cible, pas:p.pas, lastMeal:p.lastMeal, since:Date.now(), answers:a};
+    S.protocol = "plan"; if (S.fast) S.fast.target = p.h;
+    save(); fillProtocols(); renderFast(); renderPlan();
+  };
+};
+function setPlanH(h){
+  S.plan.h = h; S.plan.since = Date.now();
+  if (S.protocol === "plan" && S.fast) { S.fast.target = h; S.fast.notified = S.fast.pre = false; }
+  save(); fillProtocols(); renderFast(); renderPlan();
+}
+function renderPlan(){
+  if (!S.plan) { $("planAdapt").innerHTML = ""; return; }
+  const P = S.plan, a = P.answers || {};
+  ["qAge","qExp","qObj","qTol","qAct","qLever","qCoucher"].forEach(id => {
+    const k = {qAge:"age",qExp:"exp",qObj:"obj",qTol:"tol",qAct:"act",qLever:"lever",qCoucher:"coucher"}[id];
+    if (a[k] !== undefined && a[k] !== 0) $(id).value = a[k];
+  });
+  $("ciList").querySelectorAll("input").forEach(i => i.checked = (a.ci || []).includes(i.value));
+  if (!lastCalc) {
+    $("planOut").classList.remove("muted");
+    $("planOut").innerHTML = `<div class="result-h">${P.h} h</div><div class="muted">palier actuel · cible ${P.cible} h</div>
+      <p><b>Fenêtre de repas :</b> ${windowTxt(P.h, P.lastMeal)}</p>`;
+  }
+  const from = Math.max(P.since, Date.now() - 7*86400000);
+  const recent = S.fasts.filter(f => f.end >= from && (f.target === P.h));
+  const ok = recent.filter(f => f.end - f.start >= f.target*3600000).length;
+  const rate = recent.length ? ok/recent.length : 0;
+  const nextDate = P.since + P.pas*86400000;
+  let html = `<h3>Suivi du palier ${P.h} h</h3><p>${ok} jeûne${ok>1?"s":""} réussi${ok>1?"s":""} sur ${recent.length} depuis ce palier (7 derniers jours au plus).</p>`;
+  if (P.h < P.cible && Date.now() >= nextDate && recent.length >= 4 && rate >= 0.8)
+    html += `<p class="pill">Prêt pour le palier suivant</p><p><button class="btn" id="planUp">Passer à ${P.h+1} h</button></p>`;
+  else if (recent.length >= 4 && rate < 0.5 && P.h > 12)
+    html += `<div class="alert">Moins d'un jeûne sur deux réussi : redescendre d'une heure rend le rythme plus tenable.</div><p><button class="btn ghost" id="planDown">Revenir à ${P.h-1} h</button></p>`;
+  else if (P.h < P.cible)
+    html += `<p class="muted">Palier suivant possible à partir du ${new Date(nextDate).toLocaleDateString("fr-FR")}, avec au moins 4 jeûnes dont 80 % réussis.</p>`;
+  else html += `<p class="muted">Vous êtes à votre durée cible. Gardez ce rythme.</p>`;
+  $("planAdapt").innerHTML = html;
+  if ($("planUp")) $("planUp").onclick = () => setPlanH(P.h + 1);
+  if ($("planDown")) $("planDown").onclick = () => setPlanH(P.h - 1);
+}
+if (S.profile && !S.plan) $("qAge").value = S.profile.age;
+
+/* ---------- Notifications ---------- */
+const canNotif = "Notification" in window;
+function updNotif(){
+  const b = $("notifBtn"), t = $("notifTxt");
+  if (!canNotif) { b.hidden = true; t.textContent = "Ce navigateur ne gère pas les notifications : utilisez le rappel dans l'agenda."; return; }
+  if (Notification.permission === "granted") { b.textContent = "🔔 Notifications activées"; b.disabled = true;
+    t.textContent = "Alerte 30 min avant et à la fin. Elles partent tant que l'appli tourne (ouverte ou en arrière-plan). Si vous la fermez, ajoutez le rappel dans l'agenda."; }
+  else if (Notification.permission === "denied") { b.disabled = true; b.textContent = "🔕 Notifications bloquées";
+    t.textContent = "Autorisez-les dans les réglages du navigateur pour ce site, ou utilisez le rappel dans l'agenda."; }
+  else t.textContent = "";
+}
+$("notifBtn").onclick = async () => {
+  const r = await Notification.requestPermission();
+  if (r === "granted") notify("Notifications activées", "Vous serez prévenu 30 min avant la fin du jeûne, puis à la fin.");
+  updNotif();
+};
+async function notify(title, body){
+  if (!canNotif || Notification.permission !== "granted") return;
+  const opts = {body, icon:"icon-192.png", badge:"icon-192.png", tag:"equilibre-jeune", renotify:true, vibrate:[200,100,200]};
+  try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) { await reg.showNotification(title, opts); return; } } catch(e) {}
+  try { new Notification(title, opts); } catch(e) {}
+}
+$("icsBtn").onclick = () => {
+  if (!S.fast) return;
+  const end = S.fast.start + S.fast.target*3600000;
+  const f = t => new Date(t).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
+  const ics = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Equilibre//FR","BEGIN:VEVENT",
+    `UID:${S.fast.start}@equilibre`,`DTSTAMP:${f(Date.now())}`,`DTSTART:${f(end)}`,`DTEND:${f(end+15*60000)}`,
+    `SUMMARY:Fin du jeûne (${S.fast.target} h)`,"DESCRIPTION:Rompez le jeûne avec un repas simple et complet.",
+    "BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Fin du jeûne","TRIGGER:PT0M","END:VALARM",
+    "BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Fin du jeûne dans 30 min","TRIGGER:-PT30M","END:VALARM",
+    "END:VEVENT","END:VCALENDAR"].join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([ics], {type:"text/calendar"})); a.download = "fin-du-jeune.ics"; a.click();
+};
+
+/* ---------- Application installable (hors ligne) ---------- */
+if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
+
+/* ---------- Démarrage ---------- */
+renderFast(); renderHist(); renderDay(); renderWeights(); renderProfil(); renderPlan(); updNotif(); prefillCalc();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderFast(); renderPlan(); } });
+setInterval(renderFast, 1000);
+</script>
+</body>
+</html>
