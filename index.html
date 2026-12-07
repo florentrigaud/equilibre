@@ -101,6 +101,14 @@ footer{max-width:980px;margin:auto;padding:0 20px 30px;color:var(--muted);font-s
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
 #wkList div{display:flex;gap:10px;padding:3px 0;border-bottom:1px solid var(--line)}
 #wkList b{min-width:78px}
+.meal{border-top:1px solid var(--line);padding:10px 0}
+.meal-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.meal-h small{color:var(--muted)}
+.mi{display:grid;grid-template-columns:1fr 92px 64px;gap:8px;align-items:center;padding:4px 0;font-size:.92rem}
+.mi input{padding:5px 6px;text-align:right}
+.mi .k{text-align:right;font-variant-numeric:tabular-nums}
+.tag{font-size:.72rem;padding:1px 6px;border-radius:99px;background:var(--accent-2);margin-left:4px;white-space:nowrap}
+.moved{font-size:.75rem;color:var(--warn);margin-left:4px}
 .notif-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .notif-row button{flex:1;min-width:140px}
 /* ---- Téléphone ---- */
@@ -136,6 +144,7 @@ input,select{font-size:16px} /* évite le zoom automatique sur iPhone */
   <button data-tab="jeune" aria-selected="true">Jeûne</button>
   <button data-tab="plan" aria-selected="false">Mon plan</button>
   <button data-tab="repas" aria-selected="false">Repas & eau</button>
+  <button data-tab="menus" aria-selected="false">Menus</button>
   <button data-tab="poids" aria-selected="false">Poids</button>
   <button data-tab="defis" aria-selected="false">Défis</button>
   <button data-tab="profil" aria-selected="false">Profil & besoins</button>
@@ -420,6 +429,49 @@ input,select{font-size:16px} /* évite le zoom automatique sur iPhone */
   </div>
 </section>
 
+<!-- ============ MENUS ============ -->
+<section class="tab" id="tab-menus">
+  <div class="card">
+    <h2>Menu « régime dit de Thonon » — 7 jours, à refaire une 2<sup>e</sup> semaine</h2>
+    <div class="alert">
+      <b>À lire avant de commencer.</b> Ce menu circule depuis des années sous le nom de « régime de Thonon ». L'hôpital ne l'a jamais reconnu officiellement, et aucune étude ne montre de « processus chimique qui empêche de reprendre du poids ».
+      Il apporte souvent <b>moins de 1 000 kcal par jour</b>, sous le minimum conseillé sans suivi (≈ 1 200 kcal pour une femme, 1 500 kcal pour un homme). Les kilos perdus vite sont en bonne partie de l'eau et des réserves de glycogène, qui reviennent souvent à l'arrêt.
+      Ne pas dépasser 14 jours. À éviter : grossesse, diabète traité, troubles du comportement alimentaire, maladie chronique. En cas de doute, demandez à votre médecin.
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div><label for="mnDay">Jour du menu</label><select id="mnDay"></select></div>
+      <div><label for="mnAdapt">Adapter à</label>
+        <select id="mnAdapt">
+          <option value="auto">Ma méthode actuelle</option>
+          <option value="none">Sans jeûne (3 repas)</option>
+          <option value="fenetre">Fenêtre 14:10 ou 16:8</option>
+          <option value="courte">Fenêtre courte 18:6 ou 20:4</option>
+          <option value="omad">Un seul repas (OMAD)</option>
+          <option value="52">5:2</option>
+        </select></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn ghost small" id="mnStart">Commencer le menu aujourd'hui</button>
+    </div>
+    <p class="muted" id="mnProgress" style="font-size:.88rem;margin:6px 0 0"></p>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2 id="mnTitle"></h2>
+    <div id="mnAdaptInfo"></div>
+    <div id="mnMeals"></div>
+    <p class="muted" style="font-size:.8rem">« À volonté » : la quantité indiquée est une portion habituelle, à ajuster à ce que vous mangez vraiment. Valeurs moyennes, ordre de grandeur Ciqual. Salades sans assaisonnement : 1 cuillère à soupe d'huile ajoute ≈ 90 kcal.</p>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>Total de la journée</h2>
+    <div id="mnTotals"></div>
+    <button class="btn" id="mnAdd" style="margin-top:10px">Ajouter cette journée à mon journal d'aujourd'hui</button>
+    <h3>Toute la semaine</h3>
+    <div class="tw"><table><thead><tr><th>Jour</th><th class="n">kcal</th><th class="n">Protéines</th><th></th></tr></thead><tbody id="mnWeek"></tbody></table></div>
+  </div>
+</section>
+
 <!-- ============ DÉFIS ============ -->
 <section class="tab" id="tab-defis">
   <div class="card">
@@ -597,6 +649,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x===b));
   document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("on", s.id === "tab-"+b.dataset.tab));
   if (b.dataset.tab === "defis") renderDefis();
+  if (b.dataset.tab === "menus") renderMenu();
 });
 
 /* ---------- Jeûne ---------- */
@@ -1240,6 +1293,152 @@ function renderWeekChart(){
     : `<p class="muted">Aucun jeûne cette semaine.</p>`;
 }
 
+/* ---------- Menus : régime dit « de Thonon » ---------- */
+// Aliments : valeurs pour 100 g [kcal, protéines, glucides, lipides] ; u = poids d'une unité (g)
+const MF = {
+  cafe:    {n:"Café noir sans sucre",            v:[1,0.1,0,0],      u:150, un:"tasse", zero:true},
+  the:     {n:"Thé ou tisane au citron",         v:[1,0,0.2,0],      u:200, un:"tasse", zero:true},
+  painlait:{n:"Pain au lait",                    v:[360,9,56,10],    u:35,  un:"pain"},
+  oeuf:    {n:"Œuf dur",                         v:[145,12.5,0.7,10],u:50,  un:"œuf"},
+  epinards:{n:"Épinards cuits",                  v:[25,2.9,1.1,0.5]},
+  steak:   {n:"Steak grillé (bœuf 5 %)",         v:[150,26,0,5]},
+  salade:  {n:"Salade verte",                    v:[15,1.3,1.5,0.2]},
+  fruits:  {n:"Fruits frais",                    v:[55,0.7,12,0.3]},
+  jambon:  {n:"Jambon cuit",                     v:[115,20,1,3.5]},
+  tomate:  {n:"Tomate",                          v:[19,0.9,3,0.3],   u:125, un:"tomate"},
+  carotte: {n:"Carottes crues ou cuites",        v:[36,0.8,7.5,0.3]},
+  gruyere: {n:"Gruyère",                         v:[410,28,0,33]},
+  yaourt:  {n:"Yaourt nature au lait entier",    v:[67,3.6,4.7,3.5], u:125, un:"pot"},
+  poisson: {n:"Poisson au court-bouillon (cabillaud)", v:[90,20,0,1]},
+  poulet:  {n:"Poulet grillé sans peau",         v:[165,31,0,3.6]},
+  libre:   {n:"Repas libre, sans alcool (estimation)", kcalOnly:true}
+};
+// [aliment, quantité par défaut (unités si l'aliment a une unité, sinon grammes ; kcal pour « libre »), à volonté ?, précision]
+const THONON = [
+  {j:"Lundi",    matin:[["cafe",2,1],["painlait",1]], midi:[["oeuf",2],["epinards",250,1]], soir:[["steak",150,0,"ou 3 steaks hachés"],["salade",150]]},
+  {j:"Mardi",    matin:[["cafe",2,1],["painlait",1]], midi:[["steak",150],["salade",150,1],["fruits",300,1]], soir:[["jambon",150,1]]},
+  {j:"Mercredi", matin:[["cafe",2,1],["painlait",1]], midi:[["oeuf",2],["salade",150],["tomate",3,1]], soir:[["jambon",120],["salade",150,1]]},
+  {j:"Jeudi",    matin:[["cafe",2,1],["painlait",1]], midi:[["oeuf",1],["carotte",250,1],["gruyere",30]], soir:[["fruits",300,1],["yaourt",2]]},
+  {j:"Vendredi", matin:[["carotte",150,0,"coupées au citron"],["cafe",2,1]], midi:[["poisson",250,1],["tomate",2]], soir:[["steak",150],["salade",150,1]]},
+  {j:"Samedi",   matin:[["cafe",2,1],["painlait",1]], midi:[["poulet",250,1]], soir:[["oeuf",2],["carotte",250,1]]},
+  {j:"Dimanche", matin:[["the",1,0,"au citron"]], midi:[["steak",150],["fruits",300,1]], soir:[["libre",700,0,"« ce qu'on veut »"]]}
+];
+const MEALS = [["matin","Matin","Petit-déjeuner"],["midi","Midi","Déjeuner"],["soir","Soir","Dîner"]];
+S.menuQty ||= {}; S.menuAdded ||= {};
+const itemVals = (id, q) => {
+  const f = MF[id]; if (f.kcalOnly) return {kcal:q, p:0, g:0, l:0, grams:0};
+  const grams = f.u ? q*f.u : q, r = grams/100;
+  return {kcal:f.v[0]*r, p:f.v[1]*r, g:f.v[2]*r, l:f.v[3]*r, grams};
+};
+const qtyOf = (d, m, i, def) => S.menuQty[`${d}-${m}-${i}`] ?? def;
+
+// Mode d'adaptation selon la méthode de jeûne en cours
+function menuMode(){
+  const sel = $("mnAdapt").value; if (sel !== "auto") return sel;
+  const h = protoH();
+  if (h >= 22) return "omad"; if (h >= 17) return "courte"; if (h >= 13) return "fenetre"; return "none";
+}
+function eatingWindow(){
+  const last = S.auto.on ? S.auto.time.split(":").map(Number).reduce((a,b,i) => i ? a+b : b*60, 0)
+             : S.plan ? S.plan.lastMeal : 20*60;
+  const mode = menuMode(), h = $("mnAdapt").value === "auto" ? protoH() : {fenetre:16, courte:18, omad:23}[mode] || 12;
+  return {start:(last - (24-h)*60 + 1440) % 1440, end:last, h};
+}
+// Construit la journée adaptée : repas, horaires, aliments déplacés, alertes
+function buildMenuDay(d){
+  const day = THONON[d], mode = menuMode();
+  const items = m => day[m].map(([id,def,av,note], i) => ({id, i, m, q:qtyOf(d,m,i,def), av:!!av, note, ...itemVals(id, qtyOf(d,m,i,def))}));
+  let meals = MEALS.map(([m,lab,moment]) => ({m, lab, moment, items:items(m), time:{matin:"08:00",midi:"12:30",soir:"19:30"}[m], note:""}));
+  const notes = [];
+  if (mode === "fenetre" || mode === "courte" || mode === "omad") {
+    const w = eatingWindow();
+    notes.push(`Fenêtre de repas : <b>${fmtMin(w.start)} → ${fmtMin(w.end)}</b> (jeûne de ${w.h} h).`);
+    if (mode === "omad") {
+      const all = meals.flatMap(x => x.items);
+      meals = [{m:"unique", lab:"Pendant le jeûne", moment:null, time:"", items:all.filter(x => MF[x.id].zero), note:"boissons sans calories seulement"},
+               {m:"unique2", lab:"Repas unique", moment:"Dîner", time:fmtMin(w.end - 60), items:all.filter(x => !MF[x.id].zero), note:""}];
+      notes.push(`<span class="alert" style="display:block;margin-top:6px">Un seul repas en plus de ce menu : toute la journée tient en un repas d'environ ${Math.round(all.reduce((a,x)=>a+x.kcal,0))} kcal. Cette combinaison est <b>déconseillée</b>.</span>`);
+    } else if (w.start > 8*60 + 30) {
+      // le petit-déjeuner tombe pendant le jeûne : on garde les boissons sans calories, le reste va au premier repas
+      const matin = meals[0], first = meals[1];
+      const keep = matin.items.filter(x => MF[x.id].zero), moved = matin.items.filter(x => !MF[x.id].zero);
+      matin.items = keep; matin.lab = "Matin, pendant le jeûne"; matin.moment = null; matin.time = ""; matin.note = "café ou thé sans sucre ni lait : ils ne rompent pas le jeûne";
+      moved.forEach(x => x.moved = true); first.items = [...moved, ...first.items];
+      first.time = fmtMin(w.start); first.lab = "1er repas"; meals[2].time = fmtMin(w.end - 30); meals[2].lab = "Dernier repas";
+      if (moved.length) notes.push(`Ce qui se mangeait le matin (${moved.map(x => MF[x.id].n.toLowerCase()).join(", ")}) est déplacé au 1er repas.`);
+      if (mode === "courte") notes.push("Fenêtre courte : deux repas rapprochés. Mangez bien les portions « à volonté » pour ne pas descendre encore plus bas en calories.");
+    } else notes.push("Votre fenêtre commence assez tôt : les 3 repas du menu y tiennent tels quels.");
+  }
+  if (mode === "52") notes.push(`<span class="alert" style="display:block">Le 5:2 et ce menu ne s'additionnent pas : les journées de ce menu sont déjà proches d'un jour 5:2. Pendant ces 14 jours, ne cochez pas de jour 5:2 en plus.</span>`);
+  if (mode === "none") notes.push("Sans jeûne : 3 repas, comme sur la feuille.");
+  const tot = meals.flatMap(x => x.items).reduce((a,x) => ({kcal:a.kcal+x.kcal, p:a.p+x.p, g:a.g+x.g, l:a.l+x.l}), {kcal:0,p:0,g:0,l:0});
+  return {day, meals, notes, tot, mode};
+}
+function menuDayIndex(){
+  if (S.menu && S.menu.start) {
+    const n = Math.floor((new Date(dayKey(Date.now())+"T12:00") - new Date(S.menu.start+"T12:00")) / 86400000);
+    if (n >= 0 && n < 14) return n % 7;
+  }
+  return dayIdx(Date.now());
+}
+$("mnDay").innerHTML = THONON.map((x,i) => `<option value="${i}">Jour ${i+1} — ${x.j}</option>`).join("");
+$("mnDay").value = String(menuDayIndex());
+$("mnDay").onchange = renderMenu; $("mnAdapt").onchange = renderMenu;
+$("mnStart").onclick = () => {
+  if (S.menu && !confirm("Recommencer le menu à partir d'aujourd'hui (jour 1) ?")) return;
+  S.menu = {id:"thonon", start:dayKey(Date.now())}; save(); $("mnDay").value = "0"; renderMenu();
+};
+function renderMenu(){
+  const d = +$("mnDay").value, R = buildMenuDay(d), T = targets();
+  const floor = S.profile && S.profile.sexe === "h" ? 1500 : 1200;
+  // avancement
+  if (S.menu && S.menu.start) {
+    const n = Math.floor((new Date(dayKey(Date.now())+"T12:00") - new Date(S.menu.start+"T12:00")) / 86400000) + 1;
+    $("mnProgress").innerHTML = n <= 14 ? `Commencé le ${new Date(S.menu.start+"T12:00").toLocaleDateString("fr-FR")} : aujourd'hui <b>jour ${n} sur 14</b>.`
+      : `<b>Les 14 jours sont terminés</b> (commencé le ${new Date(S.menu.start+"T12:00").toLocaleDateString("fr-FR")}). Revenez à une alimentation équilibrée, à votre objectif calorique (onglet Profil), sans enchaîner une nouvelle série.`;
+    $("mnStart").textContent = "Recommencer à partir d'aujourd'hui";
+  } else $("mnProgress").textContent = "Le menu se suit du jour 1 au jour 7, puis on recommence une seconde semaine (14 jours au total).";
+  $("mnTitle").textContent = `Jour ${d+1} — ${R.day.j}`;
+  const modeLab = {none:"sans jeûne", fenetre:"fenêtre 14:10 ou 16:8", courte:"fenêtre courte", omad:"un seul repas", "52":"5:2"}[R.mode];
+  $("mnAdaptInfo").innerHTML = `<p style="margin-top:0"><span class="pill">Adapté : ${modeLab}</span></p>` + R.notes.map(n => `<p style="margin:4px 0">${n}</p>`).join("");
+  $("mnMeals").innerHTML = R.meals.map(meal => {
+    const k = meal.items.reduce((a,x) => a + x.kcal, 0);
+    return `<div class="meal"><div class="meal-h"><b>${meal.lab}${meal.time ? ` · ${meal.time}` : ""}</b><small>${Math.round(k)} kcal</small></div>
+      ${meal.note ? `<div class="muted" style="font-size:.82rem">${meal.note}</div>` : ""}
+      ${meal.items.map(x => { const f = MF[x.id];
+        return `<div class="mi"><span>${f.n}${x.note ? ` <span class="muted">(${esc(x.note)})</span>` : ""}${x.av ? `<span class="tag">à volonté</span>` : ""}${x.moved ? `<span class="moved">déplacé du matin</span>` : ""}</span>
+        <label style="margin:0"><input type="number" min="0" step="${f.u ? 1 : f.kcalOnly ? 50 : 10}" value="${x.q}" data-k="${d}-${x.m}-${x.i}" aria-label="Quantité">
+        <span class="muted" style="font-size:.72rem">${f.kcalOnly ? "kcal" : f.zero ? `${f.un}${x.q>1?"s":""}` : f.u ? `${f.un}${x.q>1?"s":""} (${Math.round(x.grams)} g)` : "g"}</span></label>
+        <span class="k">${Math.round(x.kcal)} kcal</span></div>`; }).join("") || `<div class="muted">—</div>`}
+    </div>`;
+  }).join("");
+  $("mnMeals").querySelectorAll("input").forEach(inp => inp.onchange = () => { S.menuQty[inp.dataset.k] = Math.max(0, num(inp.value)); save(); renderMenu(); });
+  // totaux
+  const t = R.tot;
+  $("mnTotals").innerHTML = `<div class="kpi"><div><b>${Math.round(t.kcal)} kcal</b><span class="muted">sur la journée</span></div>
+      <div><b>${Math.round(t.p)} g</b><span class="muted">protéines</span></div>
+      ${T ? `<div><b>${Math.round(T.tdee - t.kcal)} kcal</b><span class="muted">de moins que votre dépense estimée</span></div>` : ""}</div>` +
+    bar("Énergie", t.kcal, T && T.kcal, "kcal") + bar("Protéines", t.p, T && T.prot, "g") + bar("Glucides", t.g, T && T.glu, "g") + bar("Lipides", t.l, T && T.lip, "g") +
+    (t.kcal < floor ? `<p class="alert" style="margin-top:8px">Environ ${Math.round(t.kcal)} kcal : sous le minimum conseillé sans suivi médical (${floor} kcal). Pour limiter la fatigue et la perte de muscle, n'hésitez pas sur les portions « à volonté » (légumes, viande, poisson, œufs).</p>` : "");
+  // semaine
+  $("mnWeek").innerHTML = THONON.map((x,i) => { const r = buildMenuDay(i);
+    return `<tr${i === d ? ` style="background:var(--accent-2)"` : ""}><td>Jour ${i+1} — ${x.j}</td><td class="n">${Math.round(r.tot.kcal)}</td><td class="n">${Math.round(r.tot.p)} g</td>
+      <td class="n">${r.tot.kcal < floor ? "⚠️" : ""}</td></tr>`; }).join("");
+}
+$("mnAdd").onclick = () => {
+  const d = +$("mnDay").value, R = buildMenuDay(d), k = dayKey(Date.now());
+  if (S.menuAdded[k] !== undefined && !confirm("Une journée de menu a déjà été ajoutée aujourd'hui. L'ajouter encore une fois ?")) return;
+  S.meals[k] ||= []; let c = 0;
+  R.meals.forEach(meal => meal.items.forEach(x => {
+    if (MF[x.id].zero || x.kcal < 1) return;
+    const f = MF[x.id], qty = f.kcalOnly ? "" : f.u ? ` (${x.q} ${f.un}${x.q>1?"s":""})` : ` (${x.q} g)`;
+    S.meals[k].push({id:Date.now()*100 + (c++), moment:meal.moment || "Dîner", nom:`${f.n}${qty}`, kcal:Math.round(x.kcal), p:r1(x.p), g:r1(x.g), l:r1(x.l)});
+  }));
+  S.menuAdded[k] = d; save();
+  $("day").value = k; renderDay(); renderDefis();
+  alert(`Journée ${d+1} ajoutée au journal du ${new Date().toLocaleDateString("fr-FR")} (onglet Repas & eau).`);
+};
+
 /* ---------- Défis de la semaine ---------- */
 const DEFIS_AUTO = [
   {id:"eau", ico:"💧", t:"Atteindre votre objectif d'eau", goal:5, unit:"jours", count:d => d.filter(k => (S.water[k]||0) >= waterGoal()).length},
@@ -1378,7 +1577,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.ser
 renderFast(); renderHist(); renderDay(); renderWeights(); renderProfil(); renderPlan(); updNotif(); prefillCalc(); renderMens();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderFast(); renderPlan(); } });
 syncWr();
-renderDefis(); renderTip(); syncAuto(); autoTick(); renderWeekChart();
+renderDefis(); renderTip(); syncAuto(); autoTick(); renderWeekChart(); renderMenu();
 let lastChart = Date.now();
 setInterval(() => {
   autoTick(); renderFast(); waterTick(); renderTip();
