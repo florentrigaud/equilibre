@@ -432,12 +432,11 @@ input,select{font-size:16px} /* évite le zoom automatique sur iPhone */
 <!-- ============ MENUS ============ -->
 <section class="tab" id="tab-menus">
   <div class="card">
-    <h2>Menu « régime dit de Thonon » — 7 jours, à refaire une 2<sup>e</sup> semaine</h2>
-    <div class="alert">
-      <b>À lire avant de commencer.</b> Ce menu circule depuis des années sous le nom de « régime de Thonon ». L'hôpital ne l'a jamais reconnu officiellement, et aucune étude ne montre de « processus chimique qui empêche de reprendre du poids ».
-      Il apporte souvent <b>moins de 1 000 kcal par jour</b>, sous le minimum conseillé sans suivi (≈ 1 200 kcal pour une femme, 1 500 kcal pour un homme). Les kilos perdus vite sont en bonne partie de l'eau et des réserves de glycogène, qui reviennent souvent à l'arrêt.
-      Ne pas dépasser 14 jours. À éviter : grossesse, diabète traité, troubles du comportement alimentaire, maladie chronique. En cas de doute, demandez à votre médecin.
+    <h2>Menus</h2>
+    <div class="row">
+      <div><label for="mnSel">Menu</label><select id="mnSel"></select></div>
     </div>
+    <div id="mnWarn" style="margin-top:10px"></div>
     <div class="row" style="margin-top:12px">
       <div><label for="mnDay">Jour du menu</label><select id="mnDay"></select></div>
       <div><label for="mnAdapt">Adapter à</label>
@@ -452,6 +451,19 @@ input,select{font-size:16px} /* évite le zoom automatique sur iPhone */
     </div>
     <div class="row" style="margin-top:10px">
       <button class="btn ghost small" id="mnStart">Commencer le menu aujourd'hui</button>
+      <button class="btn ghost small" id="mnNew">＋ Créer un menu</button>
+      <button class="btn ghost small" id="mnDup">Copier pour le modifier</button>
+    </div>
+    <div id="mnEditBox" hidden style="margin-top:10px">
+      <div class="row">
+        <div><label for="mnName">Nom du menu</label><input id="mnName" maxlength="60"></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ghost small" id="mnAddDay">＋ Ajouter un jour</button>
+        <button class="btn ghost small" id="mnDelDay">− Retirer le dernier jour</button>
+        <button class="btn ghost small" id="mnDelete" style="color:var(--danger);border-color:var(--danger)">Supprimer ce menu</button>
+      </div>
+      <p class="muted" style="font-size:.8rem;margin:6px 0 0">Ajoutez les aliments repas par repas dans la carte ci-dessous : les calories se calculent toutes seules.</p>
     </div>
     <p class="muted" id="mnProgress" style="font-size:.88rem;margin:6px 0 0"></p>
   </div>
@@ -1324,13 +1336,67 @@ const THONON = [
   {j:"Dimanche", matin:[["the",1,0,"au citron"]], midi:[["steak",150],["fruits",300,1]], soir:[["libre",700,0,"« ce qu'on veut »"]]}
 ];
 const MEALS = [["matin","Matin","Petit-déjeuner"],["midi","Midi","Déjeuner"],["soir","Soir","Dîner"]];
-S.menuQty ||= {}; S.menuAdded ||= {};
+S.menuQty ||= {}; S.menuAdded ||= {}; S.menus ||= [];
+
+// Aliments supplémentaires pour les menus complets
+Object.assign(MF, {
+  legumes:  {n:"Légumes cuits variés",       v:[30,1.5,4,0.3]},
+  soupe:    {n:"Soupe de légumes maison",    v:[35,1,5,1]},
+  haricots: {n:"Haricots verts cuits",       v:[25,1.8,3,0.2]},
+  compote:  {n:"Compote sans sucre ajouté",  v:[65,0.3,15,0.2]}
+});
+// + la liste d'aliments de l'onglet Repas (valeurs pour 100 g), sans doublon de nom
+const NAMEID = {};
+Object.entries(MF).forEach(([id,f]) => NAMEID[f.n] = id);
+FOODS.forEach((f,i) => { if (!NAMEID[f[0]]) { MF["c"+i] = {n:f[0], v:f.slice(1)}; NAMEID[f[0]] = "c"+i; } });
+const FOOD_OPTS = Object.entries(MF).sort((a,b) => a[1].n.localeCompare(b[1].n, "fr"))
+  .map(([id,f]) => `<option value="${id}">${esc(f.n)}</option>`).join("");
+
+// Semaine d'après : menu complet, repères PNNS. s = portion ajustable (féculents, pain, matières grasses, oléagineux)
+const it = (name, q, s, note) => { if (!NAMEID[name]) console.error("Aliment inconnu", name); return [NAMEID[name], q, 0, note || "", s ? 1 : 0]; };
+const STAB = [
+  {j:"Lundi",    matin:[it("Flocons d'avoine",40,1),it("Lait demi-écrémé",200),it("Banane",120)],
+                 midi:[it("Blanc de poulet cuit",120),it("Riz blanc cuit",200,1),it("Légumes cuits variés",200),it("Huile d'olive",10,1)],
+                 soir:[it("Soupe de légumes maison",300),it("Œuf dur",2,0,"ou en omelette"),it("Pain complet",50,1),it("Yaourt nature au lait entier",1)]},
+  {j:"Mardi",    matin:[it("Pain complet",70,1),it("Fromage blanc 0 %",150),it("Pomme",150)],
+                 midi:[it("Saumon cuit",120,0,"poisson gras"),it("Pomme de terre cuite",250,1),it("Brocoli cuit",200),it("Huile d'olive",5,1)],
+                 soir:[it("Lentilles cuites",200,1),it("Carotte crue",150,0,"râpée"),it("Emmental",20),it("Compote sans sucre ajouté",100)]},
+  {j:"Mercredi", matin:[it("Flocons d'avoine",40,1),it("Yaourt nature au lait entier",1),it("Orange",150)],
+                 midi:[it("Steak haché 5 % cuit",120),it("Pâtes cuites",180,1),it("Tomate",2),it("Huile d'olive",10,1)],
+                 soir:[it("Thon au naturel",80),it("Pois chiches cuits",120,1),it("Salade verte",100),it("Huile d'olive",10,1,"en vinaigrette"),it("Pain complet",30,1)]},
+  {j:"Jeudi",    matin:[it("Pain complet",70,1),it("Emmental",20),it("Pomme",150)],
+                 midi:[it("Poisson au court-bouillon (cabillaud)",150),it("Riz blanc cuit",200,1),it("Haricots verts cuits",200),it("Huile d'olive",10,1)],
+                 soir:[it("Œuf dur",2,0,"en omelette"),it("Légumes cuits variés",200),it("Pain complet",50,1),it("Fromage blanc 0 %",100),it("Fruits frais",150)]},
+  {j:"Vendredi", matin:[it("Flocons d'avoine",40,1),it("Lait demi-écrémé",200),it("Amandes",15,1)],
+                 midi:[it("Tofu",150),it("Riz blanc cuit",200,1),it("Légumes cuits variés",200),it("Huile d'olive",10,1)],
+                 soir:[it("Soupe de légumes maison",300),it("Jambon cuit",80),it("Pain complet",50,1),it("Yaourt nature au lait entier",1),it("Orange",150)]},
+  {j:"Samedi",   matin:[it("Pain complet",70,1),it("Beurre",10,1),it("Fromage blanc 0 %",150),it("Banane",120)],
+                 midi:[it("Blanc de poulet cuit",150),it("Pomme de terre cuite",250,1),it("Légumes cuits variés",200),it("Huile d'olive",10,1)],
+                 soir:[it("Saumon cuit",100),it("Pâtes cuites",150,1),it("Salade verte",100),it("Compote sans sucre ajouté",100)]},
+  {j:"Dimanche", matin:[it("Œuf dur",2,0,"à la coque ou brouillés"),it("Pain complet",70,1),it("Orange",150)],
+                 midi:[it("Steak grillé (bœuf 5 %)",150),it("Légumes cuits variés",200),it("Pomme de terre cuite",250,1),it("Huile d'olive",10,1),it("Fruits frais",150)],
+                 soir:[it("Soupe de légumes maison",300),it("Fromage blanc 0 %",150),it("Pain complet",40,1),it("Amandes",15,1)]}
+];
+const THONON_WARN = `<div class="alert"><b>À lire avant de commencer.</b> Ce menu circule depuis des années sous le nom de « régime de Thonon ». L'hôpital ne l'a jamais reconnu officiellement, et aucune étude ne montre de « processus chimique qui empêche de reprendre du poids ».
+  Il apporte souvent <b>moins de 1 000 kcal par jour</b>, sous le minimum conseillé sans suivi (≈ 1 200 kcal pour une femme, 1 500 kcal pour un homme). Les kilos perdus vite sont en bonne partie de l'eau et des réserves de glycogène, qui reviennent souvent à l'arrêt.
+  Ne pas dépasser 14 jours. À éviter : grossesse, diabète traité, troubles du comportement alimentaire, maladie chronique. En cas de doute, demandez à votre médecin.</div>`;
+const BUILTIN = [
+  {id:"thonon", builtin:true, name:"Régime dit « de Thonon » (14 jours)", days:THONON, cycle:14},
+  {id:"stab",   builtin:true, name:"Semaine d'après : menu complet équilibré", days:STAB, scale:true, cycle:7}
+];
+const allMenus = () => [...BUILTIN, ...S.menus];
+const curMenu = () => allMenus().find(m => m.id === S.menuSel) || BUILTIN[0];
+const dayLabel = (x, i) => /^Jour \d/.test(x.j) ? x.j : `Jour ${i+1} — ${x.j}`;
+const stabTarget = () => { const T = targets(); return T ? Math.round(T.kcal) : 1800; };
+
 const itemVals = (id, q) => {
-  const f = MF[id]; if (f.kcalOnly) return {kcal:q, p:0, g:0, l:0, grams:0};
+  const f = MF[id]; if (!f) return {kcal:0, p:0, g:0, l:0, grams:0};
+  if (f.kcalOnly) return {kcal:q, p:0, g:0, l:0, grams:0};
   const grams = f.u ? q*f.u : q, r = grams/100;
   return {kcal:f.v[0]*r, p:f.v[1]*r, g:f.v[2]*r, l:f.v[3]*r, grams};
 };
-const qtyOf = (d, m, i, def) => S.menuQty[`${d}-${m}-${i}`] ?? def;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const roundQ = (id, q) => MF[id] && MF[id].u ? Math.max(1, Math.round(q)) : Math.round(q/5)*5;
 
 // Mode d'adaptation selon la méthode de jeûne en cours
 function menuMode(){
@@ -1344,20 +1410,38 @@ function eatingWindow(){
   const mode = menuMode(), h = $("mnAdapt").value === "auto" ? protoH() : {fenetre:16, courte:18, omad:23}[mode] || 12;
   return {start:(last - (24-h)*60 + 1440) % 1440, end:last, h};
 }
+// Quantités d'une journée : valeur enregistrée, sinon portion par défaut (ajustée aux calories pour la semaine d'après)
+function dayItems(menu, d){
+  const day = menu.days[d] || {matin:[],midi:[],soir:[]};
+  const L = {};
+  MEALS.forEach(([m]) => L[m] = (day[m] || []).map(([id,def,av,note,s], i) => ({id, i, m, def, av:!!av, note, s:!!s,
+    ov: menu.builtin ? S.menuQty[`${menu.id}:${d}-${m}-${i}`] : undefined})));
+  if (menu.scale) {
+    const all = MEALS.flatMap(([m]) => L[m]).filter(x => MF[x.id] && !MF[x.id].zero);
+    const kc = x => itemVals(x.id, x.def).kcal;
+    const Sx = all.filter(x => x.s).reduce((a,x) => a + kc(x), 0), Nx = all.filter(x => !x.s).reduce((a,x) => a + kc(x), 0);
+    const target = stabTarget();
+    const fs = Sx ? clamp((target - Nx)/Sx, 0.6, 2.2) : 1;
+    const fn = Nx ? clamp((target - Sx*fs)/Nx, 0.8, 1.4) : 1;
+    all.forEach(x => x.def = roundQ(x.id, x.def * (x.s ? fs : fn)));
+  }
+  MEALS.forEach(([m]) => L[m].forEach(x => { x.q = x.ov ?? x.def; Object.assign(x, itemVals(x.id, x.q)); }));
+  return L;
+}
 // Construit la journée adaptée : repas, horaires, aliments déplacés, alertes
-function buildMenuDay(d){
-  const day = THONON[d], mode = menuMode();
-  const items = m => day[m].map(([id,def,av,note], i) => ({id, i, m, q:qtyOf(d,m,i,def), av:!!av, note, ...itemVals(id, qtyOf(d,m,i,def))}));
-  let meals = MEALS.map(([m,lab,moment]) => ({m, lab, moment, items:items(m), time:{matin:"08:00",midi:"12:30",soir:"19:30"}[m], note:""}));
+function buildMenuDay(menu, d){
+  const day = menu.days[d] || {j:"—"}, mode = menuMode(), L = dayItems(menu, d);
+  let meals = MEALS.map(([m,lab,moment]) => ({m, lab, moment, items:L[m], time:{matin:"08:00",midi:"12:30",soir:"19:30"}[m], note:""}));
   const notes = [];
-  if (mode === "fenetre" || mode === "courte" || mode === "omad") {
+  const editable = !menu.builtin;
+  if ((mode === "fenetre" || mode === "courte" || mode === "omad") && !editable) {
     const w = eatingWindow();
     notes.push(`Fenêtre de repas : <b>${fmtMin(w.start)} → ${fmtMin(w.end)}</b> (jeûne de ${w.h} h).`);
     if (mode === "omad") {
       const all = meals.flatMap(x => x.items);
-      meals = [{m:"unique", lab:"Pendant le jeûne", moment:null, time:"", items:all.filter(x => MF[x.id].zero), note:"boissons sans calories seulement"},
-               {m:"unique2", lab:"Repas unique", moment:"Dîner", time:fmtMin(w.end - 60), items:all.filter(x => !MF[x.id].zero), note:""}];
-      notes.push(`<span class="alert" style="display:block;margin-top:6px">Un seul repas en plus de ce menu : toute la journée tient en un repas d'environ ${Math.round(all.reduce((a,x)=>a+x.kcal,0))} kcal. Cette combinaison est <b>déconseillée</b>.</span>`);
+      meals = [{m:"matin", lab:"Pendant le jeûne", moment:null, time:"", items:all.filter(x => MF[x.id].zero), note:"boissons sans calories seulement"},
+               {m:"soir", lab:"Repas unique", moment:"Dîner", time:fmtMin(w.end - 60), items:all.filter(x => !MF[x.id].zero), note:""}];
+      notes.push(`<span class="alert" style="display:block;margin-top:6px">Un seul repas : toute la journée tient en un repas d'environ ${Math.round(all.reduce((a,x)=>a+x.kcal,0))} kcal.${menu.id === "thonon" ? " Avec ce régime, cette combinaison est <b>déconseillée</b>." : " C'est un repas très copieux : deux repas dans une fenêtre de 6 à 8 h sont plus faciles à tenir."}</span>`);
     } else if (w.start > 8*60 + 30) {
       // le petit-déjeuner tombe pendant le jeûne : on garde les boissons sans calories, le reste va au premier repas
       const matin = meals[0], first = meals[1];
@@ -1366,78 +1450,157 @@ function buildMenuDay(d){
       moved.forEach(x => x.moved = true); first.items = [...moved, ...first.items];
       first.time = fmtMin(w.start); first.lab = "1er repas"; meals[2].time = fmtMin(w.end - 30); meals[2].lab = "Dernier repas";
       if (moved.length) notes.push(`Ce qui se mangeait le matin (${moved.map(x => MF[x.id].n.toLowerCase()).join(", ")}) est déplacé au 1er repas.`);
-      if (mode === "courte") notes.push("Fenêtre courte : deux repas rapprochés. Mangez bien les portions « à volonté » pour ne pas descendre encore plus bas en calories.");
+      if (mode === "courte") notes.push("Fenêtre courte : deux repas rapprochés. Mangez bien toutes les portions pour ne pas descendre trop bas en calories.");
     } else notes.push("Votre fenêtre commence assez tôt : les 3 repas du menu y tiennent tels quels.");
   }
-  if (mode === "52") notes.push(`<span class="alert" style="display:block">Le 5:2 et ce menu ne s'additionnent pas : les journées de ce menu sont déjà proches d'un jour 5:2. Pendant ces 14 jours, ne cochez pas de jour 5:2 en plus.</span>`);
-  if (mode === "none") notes.push("Sans jeûne : 3 repas, comme sur la feuille.");
+  if (mode === "52") notes.push(menu.id === "thonon"
+    ? `<span class="alert" style="display:block">Le 5:2 et ce menu ne s'additionnent pas : les journées de ce menu sont déjà proches d'un jour 5:2. Pendant ces 14 jours, ne cochez pas de jour 5:2 en plus.</span>`
+    : `Pour un jour 5:2, ne suivez pas ce menu ce jour-là : gardez ≈ ${limit52()} kcal (légumes, soupe, protéines maigres) et cochez « Jour 5:2 » dans Repas & eau.`);
+  if (mode === "none" && !editable) notes.push("Sans jeûne : 3 repas.");
   const tot = meals.flatMap(x => x.items).reduce((a,x) => ({kcal:a.kcal+x.kcal, p:a.p+x.p, g:a.g+x.g, l:a.l+x.l}), {kcal:0,p:0,g:0,l:0});
   return {day, meals, notes, tot, mode};
 }
+const daysSince = k => Math.floor((new Date(dayKey(Date.now())+"T12:00") - new Date(k+"T12:00")) / 86400000);
 function menuDayIndex(){
-  if (S.menu && S.menu.start) {
-    const n = Math.floor((new Date(dayKey(Date.now())+"T12:00") - new Date(S.menu.start+"T12:00")) / 86400000);
-    if (n >= 0 && n < 14) return n % 7;
+  const M = curMenu();
+  if (S.menu && S.menu.start && S.menu.id === M.id) {
+    const n = daysSince(S.menu.start);
+    if (n >= 0 && n < (M.cycle || Infinity)) return n % M.days.length;
   }
-  return dayIdx(Date.now());
+  return M.days.length === 7 && M.builtin ? dayIdx(Date.now()) : 0;
 }
-$("mnDay").innerHTML = THONON.map((x,i) => `<option value="${i}">Jour ${i+1} — ${x.j}</option>`).join("");
-$("mnDay").value = String(menuDayIndex());
+function fillMenuSelects(){
+  const M = curMenu();
+  $("mnSel").innerHTML = `<optgroup label="Menus proposés">${BUILTIN.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join("")}</optgroup>` +
+    (S.menus.length ? `<optgroup label="Mes menus">${S.menus.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join("")}</optgroup>` : "");
+  $("mnSel").value = M.id;
+  $("mnDay").innerHTML = M.days.map((x,i) => `<option value="${i}">${esc(dayLabel(x,i))}</option>`).join("");
+  $("mnDay").value = String(Math.min(menuDayIndex(), M.days.length-1));
+  $("mnEditBox").hidden = !!M.builtin;
+  if (!M.builtin) $("mnName").value = M.name;
+}
+$("mnSel").onchange = e => { S.menuSel = e.target.value; save(); fillMenuSelects(); renderMenu(); };
 $("mnDay").onchange = renderMenu; $("mnAdapt").onchange = renderMenu;
 $("mnStart").onclick = () => {
-  if (S.menu && !confirm("Recommencer le menu à partir d'aujourd'hui (jour 1) ?")) return;
-  S.menu = {id:"thonon", start:dayKey(Date.now())}; save(); $("mnDay").value = "0"; renderMenu();
+  const M = curMenu();
+  if (S.menu && S.menu.id === M.id && !confirm("Recommencer ce menu à partir d'aujourd'hui (jour 1) ?")) return;
+  S.menu = {id:M.id, start:dayKey(Date.now())}; save(); $("mnDay").value = "0"; renderMenu();
 };
+$("mnNew").onclick = () => {
+  const m = {id:"u"+Date.now(), name:`Mon menu ${S.menus.length+1}`, days:[{j:"Jour 1", matin:[], midi:[], soir:[]}]};
+  S.menus.push(m); S.menuSel = m.id; save(); fillMenuSelects(); renderMenu(); $("mnName").focus(); $("mnName").select();
+};
+$("mnDup").onclick = () => {
+  const M = curMenu();
+  // copie avec les quantités affichées (portions ajustées et modifications comprises)
+  const days = M.days.map((x, d) => { const L = dayItems(M, d), o = {j:x.j};
+    MEALS.forEach(([m]) => o[m] = L[m].map(it => [it.id, it.q, it.av ? 1 : 0, it.note || "", 0])); return o; });
+  const m = {id:"u"+Date.now(), name:`Copie de ${M.name}`.slice(0,60), days};
+  S.menus.push(m); S.menuSel = m.id; save(); fillMenuSelects(); renderMenu();
+};
+$("mnName").onchange = e => { const M = curMenu(); if (M.builtin) return; M.name = e.target.value.trim() || M.name; save(); fillMenuSelects(); };
+$("mnAddDay").onclick = () => { const M = curMenu(); if (M.builtin || M.days.length >= 28) return;
+  M.days.push({j:`Jour ${M.days.length+1}`, matin:[], midi:[], soir:[]}); save(); fillMenuSelects(); $("mnDay").value = String(M.days.length-1); renderMenu(); };
+$("mnDelDay").onclick = () => { const M = curMenu(); if (M.builtin || M.days.length <= 1) return;
+  const last = M.days.at(-1); if (MEALS.some(([m]) => last[m].length) && !confirm(`Retirer « ${last.j} » et ses aliments ?`)) return;
+  M.days.pop(); save(); fillMenuSelects(); renderMenu(); };
+$("mnDelete").onclick = () => { const M = curMenu(); if (M.builtin) return;
+  if (!confirm(`Supprimer le menu « ${M.name} » ? Cette action est définitive.`)) return;
+  S.menus = S.menus.filter(m => m.id !== M.id); S.menuSel = "thonon"; if (S.menu && S.menu.id === M.id) S.menu = null;
+  save(); fillMenuSelects(); renderMenu(); };
+
 function renderMenu(){
-  const d = +$("mnDay").value, R = buildMenuDay(d), T = targets();
-  const floor = S.profile && S.profile.sexe === "h" ? 1500 : 1200;
+  const M = curMenu(), d = Math.min(+$("mnDay").value || 0, M.days.length-1), R = buildMenuDay(M, d), T = targets();
+  const floor = S.profile && S.profile.sexe === "h" ? 1500 : 1200, editable = !M.builtin;
+  // présentation du menu
+  $("mnWarn").innerHTML = M.id === "thonon" ? THONON_WARN
+    : M.id === "stab" ? `<div class="card" style="background:var(--accent-2);border:0;padding:12px">
+        <b>Le menu complet pour la semaine qui suit.</b> Trois repas variés : légumes à chaque repas, féculents, protéines, deux poissons dont un gras, légumineuses deux fois (repères du PNNS).
+        Les portions de féculents, de pain et de matières grasses sont <b>ajustées à ${T ? `votre objectif de ${stabTarget()} kcal par jour (onglet Profil)` : "1 800 kcal par jour : renseignez votre profil pour un calcul à votre mesure"}</b>.
+        Après un régime très bas en calories, remonter à un apport normal sans à-coups aide à garder les bonnes habitudes. Vous pouvez refaire cette semaine autant de fois que vous voulez, ou la copier pour la modifier.</div>`
+    : `<p class="muted" style="margin:0">Votre menu : ${M.days.length} jour${M.days.length>1?"s":""}. Il recommence au jour 1 une fois terminé.</p>`;
   // avancement
-  if (S.menu && S.menu.start) {
-    const n = Math.floor((new Date(dayKey(Date.now())+"T12:00") - new Date(S.menu.start+"T12:00")) / 86400000) + 1;
-    $("mnProgress").innerHTML = n <= 14 ? `Commencé le ${new Date(S.menu.start+"T12:00").toLocaleDateString("fr-FR")} : aujourd'hui <b>jour ${n} sur 14</b>.`
-      : `<b>Les 14 jours sont terminés</b> (commencé le ${new Date(S.menu.start+"T12:00").toLocaleDateString("fr-FR")}). Revenez à une alimentation équilibrée, à votre objectif calorique (onglet Profil), sans enchaîner une nouvelle série.`;
+  if (S.menu && S.menu.start && S.menu.id === M.id) {
+    const n = daysSince(S.menu.start) + 1, cyc = M.cycle;
+    const startTxt = new Date(S.menu.start+"T12:00").toLocaleDateString("fr-FR");
+    if (cyc && n > cyc) $("mnProgress").innerHTML = M.id === "thonon"
+      ? `<b>Les 14 jours sont terminés</b> (commencé le ${startTxt}). Passez à une alimentation complète, sans enchaîner une nouvelle série. <button class="btn small" id="mnGoStab" style="margin-left:6px">Passer à la semaine d'après</button>`
+      : `<b>Semaine terminée</b> (commencée le ${startTxt}). Vous pouvez la recommencer ou passer à votre propre menu.`;
+    else $("mnProgress").innerHTML = `Commencé le ${startTxt} : aujourd'hui <b>jour ${n}${cyc ? ` sur ${cyc}` : ""}</b>.`;
     $("mnStart").textContent = "Recommencer à partir d'aujourd'hui";
-  } else $("mnProgress").textContent = "Le menu se suit du jour 1 au jour 7, puis on recommence une seconde semaine (14 jours au total).";
-  $("mnTitle").textContent = `Jour ${d+1} — ${R.day.j}`;
+  } else {
+    $("mnProgress").textContent = M.id === "thonon" ? "Le menu se suit du jour 1 au jour 7, puis on recommence une seconde semaine (14 jours au total)."
+      : M.id === "stab" ? "À suivre juste après le régime, ou à tout moment pour manger équilibré." : "";
+    $("mnStart").textContent = "Commencer le menu aujourd'hui";
+  }
+  if ($("mnGoStab")) $("mnGoStab").onclick = () => { S.menuSel = "stab"; S.menu = {id:"stab", start:dayKey(Date.now())}; save(); fillMenuSelects(); $("mnDay").value = "0"; renderMenu(); };
+  $("mnDup").textContent = editable ? "Dupliquer ce menu" : "Copier pour le modifier";
+  // repas
+  $("mnTitle").textContent = dayLabel(R.day, d);
   const modeLab = {none:"sans jeûne", fenetre:"fenêtre 14:10 ou 16:8", courte:"fenêtre courte", omad:"un seul repas", "52":"5:2"}[R.mode];
-  $("mnAdaptInfo").innerHTML = `<p style="margin-top:0"><span class="pill">Adapté : ${modeLab}</span></p>` + R.notes.map(n => `<p style="margin:4px 0">${n}</p>`).join("");
+  $("mnAdaptInfo").innerHTML = (editable ? "" : `<p style="margin-top:0"><span class="pill">Adapté : ${modeLab}</span></p>`) +
+    R.notes.map(n => `<p style="margin:4px 0">${n}</p>`).join("") +
+    (editable && R.mode !== "none" ? `<p class="muted" style="margin:4px 0;font-size:.85rem">Vos menus s'affichent tels que vous les composez (3 repas). Pour un jeûne, placez simplement vos aliments dans les repas qui tombent dans votre fenêtre.</p>` : "");
   $("mnMeals").innerHTML = R.meals.map(meal => {
     const k = meal.items.reduce((a,x) => a + x.kcal, 0);
     return `<div class="meal"><div class="meal-h"><b>${meal.lab}${meal.time ? ` · ${meal.time}` : ""}</b><small>${Math.round(k)} kcal</small></div>
       ${meal.note ? `<div class="muted" style="font-size:.82rem">${meal.note}</div>` : ""}
-      ${meal.items.map(x => { const f = MF[x.id];
-        return `<div class="mi"><span>${f.n}${x.note ? ` <span class="muted">(${esc(x.note)})</span>` : ""}${x.av ? `<span class="tag">à volonté</span>` : ""}${x.moved ? `<span class="moved">déplacé du matin</span>` : ""}</span>
-        <label style="margin:0"><input type="number" min="0" step="${f.u ? 1 : f.kcalOnly ? 50 : 10}" value="${x.q}" data-k="${d}-${x.m}-${x.i}" aria-label="Quantité">
+      ${meal.items.map(x => { const f = MF[x.id] || {n:"Aliment inconnu"};
+        return `<div class="mi"><span>${esc(f.n)}${x.note ? ` <span class="muted">(${esc(x.note)})</span>` : ""}${x.av ? `<span class="tag">à volonté</span>` : ""}${x.s && M.scale ? `<span class="tag" title="Portion ajustée à votre objectif calorique">ajustée</span>` : ""}${x.moved ? `<span class="moved">déplacé du matin</span>` : ""}
+          ${editable ? `<button class="del" data-del="${x.m}:${x.i}" title="Retirer">✕</button>` : ""}</span>
+        <label style="margin:0"><input type="number" min="0" step="${f.u ? 1 : f.kcalOnly ? 50 : 10}" value="${x.q}" data-q="${x.m}:${x.i}" aria-label="Quantité">
         <span class="muted" style="font-size:.72rem">${f.kcalOnly ? "kcal" : f.zero ? `${f.un}${x.q>1?"s":""}` : f.u ? `${f.un}${x.q>1?"s":""} (${Math.round(x.grams)} g)` : "g"}</span></label>
         <span class="k">${Math.round(x.kcal)} kcal</span></div>`; }).join("") || `<div class="muted">—</div>`}
+      ${editable ? `<div class="mi" style="grid-template-columns:1fr 70px 84px">
+          <select data-addf="${meal.m}" aria-label="Aliment à ajouter"><option value="">＋ Ajouter un aliment…</option>${FOOD_OPTS}</select>
+          <input type="number" min="0" value="100" data-addq="${meal.m}" aria-label="Quantité à ajouter">
+          <button class="btn small" data-add="${meal.m}">Ajouter</button></div>` : ""}
     </div>`;
   }).join("");
-  $("mnMeals").querySelectorAll("input").forEach(inp => inp.onchange = () => { S.menuQty[inp.dataset.k] = Math.max(0, num(inp.value)); save(); renderMenu(); });
+  $("mnMeals").querySelectorAll("input[data-q]").forEach(inp => inp.onchange = () => {
+    const [m, i] = inp.dataset.q.split(":"), v = Math.max(0, num(inp.value));
+    if (M.builtin) S.menuQty[`${M.id}:${d}-${m}-${i}`] = v; else M.days[d][m][+i][1] = v;
+    save(); renderMenu();
+  });
+  $("mnMeals").querySelectorAll("button[data-del]").forEach(b => b.onclick = () => {
+    const [m, i] = b.dataset.del.split(":"); M.days[d][m].splice(+i, 1); save(); renderMenu();
+  });
+  $("mnMeals").querySelectorAll("select[data-addf]").forEach(sel => sel.onchange = () => {
+    const f = MF[sel.value], q = $("mnMeals").querySelector(`input[data-addq="${sel.dataset.addf}"]`);
+    if (f) q.value = f.kcalOnly ? 500 : f.u ? 1 : 100;
+  });
+  $("mnMeals").querySelectorAll("button[data-add]").forEach(b => b.onclick = () => {
+    const m = b.dataset.add, sel = $("mnMeals").querySelector(`select[data-addf="${m}"]`), q = num($("mnMeals").querySelector(`input[data-addq="${m}"]`).value);
+    if (!sel.value) { sel.focus(); return; }
+    M.days[d][m].push([sel.value, q > 0 ? q : 100, 0, "", 0]); save(); renderMenu();
+  });
   // totaux
   const t = R.tot;
   $("mnTotals").innerHTML = `<div class="kpi"><div><b>${Math.round(t.kcal)} kcal</b><span class="muted">sur la journée</span></div>
       <div><b>${Math.round(t.p)} g</b><span class="muted">protéines</span></div>
-      ${T ? `<div><b>${Math.round(T.tdee - t.kcal)} kcal</b><span class="muted">de moins que votre dépense estimée</span></div>` : ""}</div>` +
+      ${T ? `<div><b>${t.kcal <= T.tdee ? Math.round(T.tdee - t.kcal) + " kcal" : "+" + Math.round(t.kcal - T.tdee) + " kcal"}</b><span class="muted">${t.kcal <= T.tdee ? "de moins" : "de plus"} que votre dépense estimée</span></div>` : ""}</div>` +
     bar("Énergie", t.kcal, T && T.kcal, "kcal") + bar("Protéines", t.p, T && T.prot, "g") + bar("Glucides", t.g, T && T.glu, "g") + bar("Lipides", t.l, T && T.lip, "g") +
-    (t.kcal < floor ? `<p class="alert" style="margin-top:8px">Environ ${Math.round(t.kcal)} kcal : sous le minimum conseillé sans suivi médical (${floor} kcal). Pour limiter la fatigue et la perte de muscle, n'hésitez pas sur les portions « à volonté » (légumes, viande, poisson, œufs).</p>` : "");
+    (t.kcal > 0 && t.kcal < floor ? `<p class="alert" style="margin-top:8px">Environ ${Math.round(t.kcal)} kcal : sous le minimum conseillé sans suivi médical (${floor} kcal).${M.id === "thonon" ? " Pour limiter la fatigue et la perte de muscle, n'hésitez pas sur les portions « à volonté » (légumes, viande, poisson, œufs)." : ""}</p>` : "");
   // semaine
-  $("mnWeek").innerHTML = THONON.map((x,i) => { const r = buildMenuDay(i);
-    return `<tr${i === d ? ` style="background:var(--accent-2)"` : ""}><td>Jour ${i+1} — ${x.j}</td><td class="n">${Math.round(r.tot.kcal)}</td><td class="n">${Math.round(r.tot.p)} g</td>
-      <td class="n">${r.tot.kcal < floor ? "⚠️" : ""}</td></tr>`; }).join("");
+  $("mnWeek").innerHTML = M.days.map((x,i) => { const r = buildMenuDay(M, i);
+    return `<tr${i === d ? ` style="background:var(--accent-2)"` : ""}><td>${esc(dayLabel(x,i))}</td><td class="n">${Math.round(r.tot.kcal)}</td><td class="n">${Math.round(r.tot.p)} g</td>
+      <td class="n">${r.tot.kcal > 0 && r.tot.kcal < floor ? "⚠️" : ""}</td></tr>`; }).join("");
 }
 $("mnAdd").onclick = () => {
-  const d = +$("mnDay").value, R = buildMenuDay(d), k = dayKey(Date.now());
+  const M = curMenu(), d = +$("mnDay").value, R = buildMenuDay(M, d), k = dayKey(Date.now());
+  if (!R.tot.kcal) { alert("Cette journée est vide."); return; }
   if (S.menuAdded[k] !== undefined && !confirm("Une journée de menu a déjà été ajoutée aujourd'hui. L'ajouter encore une fois ?")) return;
   S.meals[k] ||= []; let c = 0;
   R.meals.forEach(meal => meal.items.forEach(x => {
-    if (MF[x.id].zero || x.kcal < 1) return;
-    const f = MF[x.id], qty = f.kcalOnly ? "" : f.u ? ` (${x.q} ${f.un}${x.q>1?"s":""})` : ` (${x.q} g)`;
+    const f = MF[x.id]; if (!f || f.zero || x.kcal < 1) return;
+    const qty = f.kcalOnly ? "" : f.u ? ` (${x.q} ${f.un}${x.q>1?"s":""})` : ` (${x.q} g)`;
     S.meals[k].push({id:Date.now()*100 + (c++), moment:meal.moment || "Dîner", nom:`${f.n}${qty}`, kcal:Math.round(x.kcal), p:r1(x.p), g:r1(x.g), l:r1(x.l)});
   }));
   S.menuAdded[k] = d; save();
   $("day").value = k; renderDay(); renderDefis();
-  alert(`Journée ${d+1} ajoutée au journal du ${new Date().toLocaleDateString("fr-FR")} (onglet Repas & eau).`);
+  alert(`${dayLabel(R.day, d)} ajouté au journal du ${new Date().toLocaleDateString("fr-FR")} (onglet Repas & eau).`);
 };
+fillMenuSelects();
 
 /* ---------- Défis de la semaine ---------- */
 const DEFIS_AUTO = [
