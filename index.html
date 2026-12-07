@@ -98,6 +98,9 @@ footer{max-width:980px;margin:auto;padding:0 20px 30px;color:var(--muted);font-s
 .badge{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:99px;background:var(--accent-2);font-size:.85rem}
 .tip{display:flex;gap:12px;align-items:flex-start}
 .tip .ico{font-size:1.6rem;line-height:1}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+#wkList div{display:flex;gap:10px;padding:3px 0;border-bottom:1px solid var(--line)}
+#wkList b{min-width:78px}
 .notif-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .notif-row button{flex:1;min-width:140px}
 /* ---- Téléphone ---- */
@@ -173,6 +176,11 @@ input,select{font-size:16px} /* évite le zoom automatique sur iPhone */
         <label>Durée de jeûne selon le jour de début (heures)</label>
         <div class="perso" id="persoDays"></div>
       </div>
+      <div class="checks" style="margin-top:10px"><label><input type="checkbox" id="autoOn"> <span><b>Démarrage automatique</b> chaque jour</span></label></div>
+      <div class="row" id="autoBox" hidden>
+        <div><label for="autoTime">Le jeûne démarre à (fin du dernier repas)</label><input type="time" id="autoTime" value="20:00"></div>
+      </div>
+      <p class="muted" id="autoTxt" style="font-size:.82rem;margin:4px 0 0"></p>
       <div class="row" style="margin-top:12px">
         <button class="btn" id="fastBtn">Commencer le jeûne</button>
         <button class="btn ghost" id="fastCancel" hidden>Annuler</button>
@@ -190,6 +198,20 @@ input,select{font-size:16px} /* évite le zoom automatique sur iPhone */
       <p class="muted" style="margin-top:0;font-size:.86rem">Repères moyens : le rythme réel dépend du dernier repas, de l'activité et de chaque personne.</p>
       <ul class="phases" id="phases"></ul>
     </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="defi-h"><h2 style="margin:0">Mes heures de jeûne</h2>
+      <span><button class="btn ghost small" id="wkPrev" aria-label="Semaine précédente">◀</button>
+      <button class="btn ghost small" id="wkNext" aria-label="Semaine suivante">▶</button></span></div>
+    <p class="muted" id="wkLabel" style="margin:4px 0 8px"></p>
+    <div id="wkChart"></div>
+    <div class="legend" style="display:flex;gap:14px;justify-content:center;font-size:.85rem;margin:6px 0">
+      <span><i class="sw" style="background:var(--accent)"></i> Jeûne</span>
+      <span><i class="sw" style="background:var(--accent);opacity:.35"></i> Prévu</span>
+      <span><i class="sw" style="background:var(--card);border:1px solid var(--line)"></i> Repas</span>
+    </div>
+    <div id="wkList" style="font-size:.9rem"></div>
   </div>
 
   <div class="card" style="margin-top:14px">
@@ -310,7 +332,13 @@ input,select{font-size:16px} /* évite le zoom automatique sur iPhone */
         <div><label for="wrFrom">De</label><input type="time" id="wrFrom" value="08:00"></div>
         <div><label for="wrTo">À</label><input type="time" id="wrTo" value="20:00"></div>
       </div>
-      <p class="muted" style="font-size:.8rem;margin-bottom:0">Le décompte repart à chaque verre coché. Pas de rappel une fois l'objectif du jour atteint. Comme pour le jeûne, les rappels partent tant que l'appli tourne.</p>
+      <p class="muted" id="wrSlots" style="font-size:.85rem;margin:8px 0 0"></p>
+      <button class="btn" id="wrIcs" style="margin-top:10px;width:100%">📅 Ajouter ces rappels à l'agenda du téléphone</button>
+      <div class="alert" style="margin-top:10px;font-size:.84rem">
+        <b>Pourquoi l'agenda ?</b> Sur téléphone, une appli web fermée ou en veille ne peut pas déclencher d'alerte toute seule. L'agenda du téléphone, lui, sonne toujours, même appli fermée.<br>
+        <b>iPhone :</b> touchez le bouton, puis « Tout ajouter ». Astuce : créez d'abord un calendrier « Eau » dans l'app Calendrier et choisissez-le ; pour tout arrêter, il suffira de supprimer ce calendrier. Si rien ne s'ouvre depuis l'appli installée, ouvrez le site dans Safari et touchez le bouton.<br>
+        <b>Dans l'appli ouverte :</b> en plus, une notification part à chaque créneau, sauf si vous avez coché un verre entre-temps ou atteint votre objectif.
+      </div>
     </div>
   </div>
   <div class="card" style="margin-top:14px">
@@ -610,12 +638,15 @@ $("fastBtn").onclick = () => {
     if (t > Date.now()) t = Date.now();
     S.fast = {start:t, target:protoH()};
   } else {
-    S.fasts.unshift({start:S.fast.start, end:Date.now(), target:S.fast.target});
+    S.fasts.unshift({start:S.fast.start, end:Date.now(), target:S.fast.target, auto:!!S.fast.key});
+    if (S.fast.key && S.auto) S.auto.handled[S.fast.key] = true;
     S.fast = null;
   }
   save(); renderFast(); renderHist(); renderPlan();
 };
-$("fastCancel").onclick = () => { if (confirm("Annuler ce jeûne sans l'enregistrer ?")) { S.fast=null; save(); renderFast(); } };
+$("fastCancel").onclick = () => { if (confirm("Annuler ce jeûne sans l'enregistrer ?")) {
+  if (S.fast.key && S.auto) S.auto.handled[S.fast.key] = true;
+  S.fast = null; save(); renderFast(); renderHist(); } };
 
 function renderFast(){
   const ring = $("ring"), C = 628.3;
@@ -656,10 +687,11 @@ function renderHist(){
   const f = S.fasts;
   $("fastHist").innerHTML = f.length ? f.slice(0,30).map((x,i) => {
     const d = x.end - x.start, ok = d >= x.target*3600000;
-    return `<tr><td>${fmtDT(x.start)}</td><td>${fmtDT(x.end)}</td><td class="n">${hm(d)}</td>
+    return `<tr><td>${fmtDT(x.start)}${x.auto ? ` <span class="pill" title="Jeûne automatique">auto</span>` : ""}</td><td>${fmtDT(x.end)}</td><td class="n">${hm(d)}</td>
       <td class="n">${x.target} h ${ok ? "✅" : "—"}</td><td><button class="del" data-i="${i}" title="Supprimer">✕</button></td></tr>`;
   }).join("") : `<tr><td colspan="5" class="muted">Aucun jeûne terminé pour l'instant.</td></tr>`;
   $("fastHist").querySelectorAll("button").forEach(b => b.onclick = () => { S.fasts.splice(+b.dataset.i,1); save(); renderHist(); });
+  if (typeof renderWeekChart === "function" && S.auto) renderWeekChart();
   // stats
   const durs = f.map(x => x.end - x.start);
   const okCount = f.filter(x => x.end - x.start >= x.target*3600000).length;
@@ -1075,19 +1107,138 @@ async function notify(title, body, tag = "equilibre-jeune"){
   try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) { await reg.showNotification(title, opts); return; } } catch(e) {}
   try { new Notification(title, opts); } catch(e) {}
 }
+// Fichier agenda (.ics) : l'agenda du téléphone sonne même quand l'appli est fermée.
+const icsUTC = t => new Date(t).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
+const icsLocal = d => `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+function downloadIcs(events, filename){
+  const lines = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Equilibre//FR","CALSCALE:GREGORIAN"];
+  events.forEach(e => lines.push("BEGIN:VEVENT", ...e, "END:VEVENT"));
+  lines.push("END:VCALENDAR");
+  const blob = new Blob([lines.join("\r\n")], {type:"text/calendar;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+}
 $("icsBtn").onclick = () => {
   if (!S.fast) return;
   const end = S.fast.start + S.fast.target*3600000;
-  const f = t => new Date(t).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
-  const ics = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Equilibre//FR","BEGIN:VEVENT",
-    `UID:${S.fast.start}@equilibre`,`DTSTAMP:${f(Date.now())}`,`DTSTART:${f(end)}`,`DTEND:${f(end+15*60000)}`,
-    `SUMMARY:Fin du jeûne (${S.fast.target} h)`,"DESCRIPTION:Rompez le jeûne avec un repas simple et complet.",
+  downloadIcs([[ `UID:${S.fast.start}@equilibre`, `DTSTAMP:${icsUTC(Date.now())}`, `DTSTART:${icsUTC(end)}`, `DTEND:${icsUTC(end+15*60000)}`,
+    `SUMMARY:Fin du jeûne (${S.fast.target} h)`, "DESCRIPTION:Rompez le jeûne avec un repas simple et complet.", "TRANSP:TRANSPARENT",
     "BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Fin du jeûne","TRIGGER:PT0M","END:VALARM",
-    "BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Fin du jeûne dans 30 min","TRIGGER:-PT30M","END:VALARM",
-    "END:VEVENT","END:VCALENDAR"].join("\r\n");
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([ics], {type:"text/calendar"})); a.download = "fin-du-jeune.ics"; a.click();
+    "BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Fin du jeûne dans 30 min","TRIGGER:-PT30M","END:VALARM" ]], "fin-du-jeune.ics");
 };
+// Rappels d'eau : un événement quotidien répété par créneau (ex. 9 h, 10 h … 19 h)
+function waterSlots(){
+  const R = S.waterRem, toM = s => { const [h,m] = s.split(":").map(Number); return h*60+m; };
+  const out = []; for (let m = toM(R.from); m <= toM(R.to); m += R.every) out.push(m);
+  return out;
+}
+$("wrIcs").onclick = () => {
+  const slots = waterSlots();
+  if (!slots.length || slots.length > 24) { alert("Vérifiez la plage horaire."); return; }
+  const today = new Date(); today.setSeconds(0,0);
+  downloadIcs(slots.map(m => {
+    const d = new Date(today); d.setHours(Math.floor(m/60), m%60, 0, 0);
+    return [ `UID:eau-${pad(Math.floor(m/60))}${pad(m%60)}@equilibre`, `DTSTAMP:${icsUTC(Date.now())}`,
+      `DTSTART:${icsLocal(d)}`, `DTEND:${icsLocal(new Date(d.getTime()+5*60000))}`, "RRULE:FREQ=DAILY",
+      "SUMMARY:💧 Boire un verre d'eau", "DESCRIPTION:Rappel Équilibre — cochez le verre dans l'appli.", "TRANSP:TRANSPARENT",
+      "BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Boire un verre d'eau","TRIGGER:PT0M","END:VALARM" ];
+  }), "rappels-eau.ics");
+};
+function renderWrSlots(){
+  const s = waterSlots();
+  $("wrSlots").textContent = s.length ? `${s.length} rappel${s.length>1?"s":""} par jour : ${s.map(fmtMin).join(", ")}.` : "";
+}
+
+/* ---------- Démarrage automatique ---------- */
+S.auto ||= {on:false, time:"20:00", since:0, handled:{}};
+const hoursFor = t => S.protocol === "perso" ? S.perso[dayIdx(t)]
+  : (S.protocol === "plan" && S.plan) ? S.plan.h : (PROTOCOLS.find(p => p.id === S.protocol) || PROTOCOLS[2]).h;
+// Créneau prévu du jour k (clé AAAA-MM-JJ) : début à l'heure choisie, durée selon le protocole
+function autoSlot(k){
+  const [h,m] = S.auto.time.split(":").map(Number);
+  const d = new Date(k+"T12:00"); d.setHours(h, m, 0, 0);
+  const start = d.getTime(), target = hoursFor(start);
+  return {k, start, target, end:start + target*3600000};
+}
+function autoTick(){
+  const A = S.auto; if (!A.on) return;
+  const now = Date.now(); let changed = false;
+  for (let i = 14; i >= 0; i--) {
+    const day = new Date(); day.setDate(day.getDate() - i);
+    const s = autoSlot(dayKey(day));
+    if (A.handled[s.k] || now < s.start || s.end <= A.since) continue;
+    // un jeûne (manuel ou déjà enregistré) recouvre ce créneau : on ne double pas
+    if ((S.fast && S.fast.key !== s.k) || S.fasts.some(f => f.start < s.end && f.end > s.start)) { A.handled[s.k] = true; changed = true; continue; }
+    if (now < s.end) { if (!S.fast) { S.fast = {start:s.start, target:s.target, key:s.k}; changed = true; } continue; }
+    if (S.fast && S.fast.key === s.k) S.fast = null;
+    S.fasts.push({start:s.start, end:s.end, target:s.target, auto:true});
+    A.handled[s.k] = true; changed = true;
+  }
+  if (changed) {
+    S.fasts.sort((a,b) => b.start - a.start);
+    const old = dayKey(Date.now() - 40*86400000);
+    Object.keys(A.handled).forEach(k => { if (k < old) delete A.handled[k]; });
+    save(); renderFast(); renderHist(); renderPlan();
+  }
+}
+function syncAuto(){
+  const A = S.auto;
+  $("autoOn").checked = A.on; $("autoTime").value = A.time; $("autoBox").hidden = !A.on;
+  if (!A.on) { $("autoTxt").textContent = "Le jeûne démarre et s'arrête tout seul aux heures prévues ; vous pouvez toujours le terminer plus tôt ou l'annuler."; return; }
+  const next = [0,1].map(i => autoSlot(dayKey(Date.now() + i*86400000))).find(s => s.start > Date.now() && !A.handled[s.k]);
+  $("autoTxt").textContent = next ? `Prochain jeûne automatique : ${fmtDT(next.start)} → ${fmtDT(next.end)} (${next.target} h).` : "";
+}
+$("autoOn").onchange = e => {
+  S.auto.on = e.target.checked;
+  if (S.auto.on) S.auto.since = Date.now();
+  else if (S.fast && S.fast.key) { if (confirm("Arrêter aussi le jeûne automatique en cours ?")) { S.auto.handled[S.fast.key] = true; S.fast = null; } }
+  save(); syncAuto(); autoTick(); renderFast(); renderWeekChart();
+};
+$("autoTime").onchange = e => { S.auto.time = e.target.value || "20:00"; save(); syncAuto(); renderWeekChart(); };
+
+/* ---------- Graphique des heures de la semaine ---------- */
+let wkMonday = mondayKey(Date.now());
+$("wkPrev").onclick = () => { const d = new Date(wkMonday+"T12:00"); d.setDate(d.getDate()-7); wkMonday = dayKey(d); renderWeekChart(); };
+$("wkNext").onclick = () => { const d = new Date(wkMonday+"T12:00"); d.setDate(d.getDate()+7); wkMonday = dayKey(d); renderWeekChart(); };
+function renderWeekChart(){
+  const days = weekDays(wkMonday), now = Date.now();
+  const d0 = new Date(days[0]+"T00:00").getTime(), d7 = new Date(days[6]+"T00:00").getTime() + 86400000;
+  // intervalles réels et prévus
+  const done = S.fasts.map(f => ({s:f.start, e:f.end, t:f.target}));
+  const plan = [];
+  if (S.fast) { const fe = S.fast.start + S.fast.target*3600000;
+    done.push({s:S.fast.start, e:now, cur:true, fin:fe}); if (fe > now) plan.push({s:now, e:fe, rest:true}); }
+  if (S.auto.on) for (let i = -1; i < 8; i++) {
+    const sl = autoSlot(dayKey(new Date(days[0]+"T12:00").getTime() + i*86400000));
+    if (sl.start > now && !S.auto.handled[sl.k] && !(S.fast && S.fast.key === sl.k)) plan.push({s:sl.start, e:sl.end});
+  }
+  const W = 360, H = 230, L = 34, T = 8, colW = (W - L - 6)/7, bw = Math.min(30, colW - 10);
+  const Y = frac => T + frac*(H - T - 26);
+  let svg = "";
+  [0,6,12,18,24].forEach(h => svg += `<text x="${L-6}" y="${Y(h/24)+4}" text-anchor="end">${h}h</text>`);
+  days.forEach((k, i) => {
+    const x = L + i*colW + (colW-bw)/2, ds = new Date(k+"T00:00").getTime(), de = ds + 86400000;
+    svg += `<rect x="${x}" y="${Y(0)}" width="${bw}" height="${Y(1)-Y(0)}" rx="7" fill="var(--card)" stroke="var(--line)"/>`;
+    const seg = (iv, op) => iv.forEach(v => {
+      const s = Math.max(v.s, ds), e = Math.min(v.e, de); if (e <= s) return;
+      svg += `<rect x="${x}" y="${Y((s-ds)/86400000)}" width="${bw}" height="${Math.max(2, Y((e-ds)/86400000) - Y((s-ds)/86400000))}" rx="4" fill="var(--accent)" opacity="${op}"/>`;
+    });
+    seg(plan, .35); seg(done, 1);
+    if (now >= ds && now < de) svg += `<line x1="${x-4}" x2="${x+bw+4}" y1="${Y((now-ds)/86400000)}" y2="${Y((now-ds)/86400000)}" stroke="var(--warn)" stroke-width="2"/>`;
+    const lab = new Date(k+"T12:00").toLocaleDateString("fr-FR",{weekday:"short"}).replace(".","");
+    svg += `<text x="${x+bw/2}" y="${H-8}" text-anchor="middle" style="${k === dayKey(now) ? "font-weight:700;fill:var(--ink)" : ""}">${lab}</text>`;
+  });
+  $("wkChart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:520px;display:block;margin:auto" role="img" aria-label="Heures de jeûne de la semaine">${svg}</svg>`;
+  $("wkLabel").textContent = `Semaine du ${new Date(days[0]+"T12:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long"})}` +
+    (S.auto.on ? " · jeûnes automatiques prévus en clair" : "") + " · trait orange : maintenant";
+  // liste des périodes
+  const all = [...done.map(v => ({...v, p:false})), ...plan.map(v => ({...v, p:true}))]
+    .filter(v => !v.rest && v.e > d0 && v.s < d7).sort((a,b) => a.s - b.s);
+  const fmt = t => new Date(t).toLocaleString("fr-FR",{weekday:"short",hour:"2-digit",minute:"2-digit"});
+  $("wkList").innerHTML = all.length ? all.map((v,i) => `<div><b>Période ${i+1}</b><span>${fmt(v.s)} → ${fmt(v.cur ? v.fin : v.e)}</span>
+    <span class="muted" style="margin-left:auto">${v.cur ? "en cours" : v.p ? "prévu" : hm(v.e - v.s)}</span></div>`).join("")
+    : `<p class="muted">Aucun jeûne cette semaine.</p>`;
+}
 
 /* ---------- Défis de la semaine ---------- */
 const DEFIS_AUTO = [
@@ -1192,6 +1343,7 @@ function syncWr(){
   const R = S.waterRem;
   $("wrOn").checked = R.on; $("wrEvery").value = String(R.every); $("wrFrom").value = R.from; $("wrTo").value = R.to;
   $("wrBox").style.opacity = R.on ? 1 : .5;
+  renderWrSlots();
 }
 $("wrOn").onchange = async e => {
   S.waterRem.on = e.target.checked;
@@ -1207,16 +1359,16 @@ $("wrOn").onchange = async e => {
 function waterTick(){
   const R = S.waterRem; if (!R.on) return;
   const now = new Date(), mins = now.getHours()*60 + now.getMinutes();
-  const toM = s => { const [h,m] = s.split(":").map(Number); return h*60+m; };
-  if (mins < toM(R.from) || mins >= toM(R.to)) return;
+  const passed = waterSlots().filter(m => m <= mins);
+  if (!passed.length) return;
+  const slot = new Date(now); slot.setHours(0, passed.at(-1), 0, 0);   // dernier créneau atteint
+  if ((R.last || 0) >= slot.getTime()) return;                       // déjà traité
+  R.last = Date.now(); save();
   const k = dayKey(now), n = S.water[k] || 0, goal = waterGoal();
-  if (n >= goal) return;
-  const startToday = new Date(now); startToday.setHours(0,0,0,0); startToday.setMinutes(toM(R.from));
-  const ref = Math.max(R.last || 0, S.waterLastAdd || 0, startToday.getTime());
-  if (Date.now() - ref >= R.every*60000) {
-    R.last = Date.now(); save();
-    notify("💧 Pensez à boire", `${n} verre${n>1?"s":""} sur ${goal} aujourd'hui. Un grand verre d'eau maintenant ?`, "equilibre-eau");
-  }
+  if (n >= goal) return;                                                // objectif atteint
+  if (Date.now() - slot.getTime() > 10*60000) return;                   // créneau trop ancien (appli rouverte plus tard)
+  if ((S.waterLastAdd || 0) > slot.getTime() - R.every*60000 + 60000) return; // un verre coché depuis le créneau précédent
+  notify("💧 Pensez à boire", `${n} verre${n>1?"s":""} sur ${goal} aujourd'hui. Un grand verre d'eau maintenant ?`, "equilibre-eau");
 }
 
 /* ---------- Application installable (hors ligne) ---------- */
@@ -1226,8 +1378,12 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.ser
 renderFast(); renderHist(); renderDay(); renderWeights(); renderProfil(); renderPlan(); updNotif(); prefillCalc(); renderMens();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderFast(); renderPlan(); } });
 syncWr();
-renderDefis(); renderTip();
-setInterval(() => { renderFast(); waterTick(); renderTip(); }, 1000);
+renderDefis(); renderTip(); syncAuto(); autoTick(); renderWeekChart();
+let lastChart = Date.now();
+setInterval(() => {
+  autoTick(); renderFast(); waterTick(); renderTip();
+  if (Date.now() - lastChart > 60000) { lastChart = Date.now(); renderWeekChart(); syncAuto(); }
+}, 1000);
 </script>
 </body>
 </html>
